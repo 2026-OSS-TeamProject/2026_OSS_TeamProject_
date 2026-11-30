@@ -1,178 +1,194 @@
-import React, { useEffect, useRef, useState } from "react";
-import {
-  LuCalendarDays, LuChevronLeft, LuChevronRight, LuClock,
-  LuCoffee, LuMoon, LuPencil, LuSearch, LuSun,
-} from "react-icons/lu";
-import CampusReviewForm from "../components/CampusReviewForm.jsx";
-import { fetchCampusMenus } from "../data/campusMenus";
+import { useEffect, useState } from "react";
+import { Link, useOutletContext, useSearchParams } from "react-router-dom";
+import { LuChevronLeft, LuChevronRight, LuSearch } from "react-icons/lu";
+import { campusMealClock, diningGuide, diningHours, diningStatus, meals } from "../data/campusDining";
+import { campusToday, dateKey, shiftDate, useCampusMenus, validDate } from "../data/useCampusMenus";
+import useCampusReviews, { isSampleReviewPreview, sampleReviewsFor } from "../data/useCampusReviews";
 import styles from "./CampusHome.module.css";
 
-const meals = [
-  { name: "아침", time: "08:00–09:30", Icon: LuCoffee },
-  { name: "점심", time: "11:30–14:00", Icon: LuSun },
-  { name: "저녁", time: "17:30–19:00", Icon: LuMoon },
-];
-const cafeterias = ["든든한동", "따스한동", "H:plate", "맘스키친"];
-const seoulDate = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Seoul" });
-
-const dateFormatter = new Intl.DateTimeFormat("ko-KR", {
-  year: "numeric",
-  month: "long",
-  day: "numeric",
-  weekday: "short",
-  timeZone: "UTC",
-});
+const weekdays = ["월", "화", "수", "목", "금", "토", "일"];
+const fullDate = new Intl.DateTimeFormat("ko-KR", { month: "long", day: "numeric", weekday: "short", timeZone: "UTC" });
 
 export default function CampusHome() {
-  const [meal, setMeal] = useState(meals[1]);
-  const [cafeteria, setCafeteria] = useState("전체");
-  const [search, setSearch] = useState("");
-  const [selectedMenuId, setSelectedMenuId] = useState(null);
-  const [menus, setMenus] = useState(null);
-  const [date, setDate] = useState(() => new Date(seoulDate.format(new Date())));
-  const reviewDialog = useRef(null);
-  const dateKey = date.toISOString().slice(0, 10);
-  const currentMenus = menus?.date === dateKey ? menus : null;
-
+  const [params, setParams] = useSearchParams();
+  const compact = useOutletContext() === "compact";
+  const showSampleRatings = isSampleReviewPreview(params);
+  const [now, setNow] = useState(() => new Date(Date.now()));
   useEffect(() => {
-    const controller = new AbortController();
+    const timer = setInterval(() => setNow(new Date(Date.now())), 30_000);
+    return () => clearInterval(timer);
+  }, []);
+  const today = campusToday(now);
+  const { time, meal: currentMeal } = campusMealClock(now);
+  const mealParam = params.get("meal");
+  const meal = meals.includes(mealParam) ? mealParam : currentMeal;
+  const selected = params.get("date");
+  const selectedDate = validDate(selected) ? selected : today;
+  const date = new Date(selectedDate);
+  const monday = shiftDate(date, -((date.getUTCDay() + 6) % 7));
+  const sunday = shiftDate(monday, 6);
+  const startMonth = monday.getUTCMonth() + 1;
+  const endMonth = sunday.getUTCMonth() + 1;
+  const startYear = monday.getUTCFullYear();
+  const endYear = sunday.getUTCFullYear();
+  const weekLabel = startYear !== endYear
+    ? `${startYear}년 ${startMonth}월 · ${endYear}년 ${endMonth}월`
+    : `${startYear}년 ${startMonth === endMonth ? startMonth : `${startMonth}–${endMonth}`}월`;
+  const cafeteria = params.get("cafeteria") || "";
+  const query = params.get("q") || "";
+  const result = useCampusMenus(selectedDate);
+  const reviewsByMenu = useCampusReviews(!showSampleRatings);
+  const sampleReviews = showSampleRatings
+    ? new Map(result?.items.map((menu, index) => [menu.id, sampleReviewsFor(index)]))
+    : null;
+  const mealMenus = (result?.items || []).filter((menu) =>
+    menu.meal === meal || (!menu.meal && meal !== "아침")
+  );
+  const cafeterias = [...new Set(mealMenus.map((menu) => menu.cafeteria))];
+  const serviceByCafeteria = new Map(cafeterias.map((name) => {
+    const hours = diningHours(name, meal);
+    return [name, { hours, status: diningStatus(hours, selectedDate === today ? time : null) }];
+  }));
+  const groups = cafeterias.map((name) => ({
+    name,
+    menus: mealMenus.filter((menu) =>
+      menu.cafeteria === name &&
+      `${menu.name} ${menu.sides || ""}`.toLowerCase().includes(query.trim().toLowerCase())
+    ),
+  })).filter(({ name, menus }) => (!cafeteria || name === cafeteria) && menus.length);
+  const search = `?${new URLSearchParams({ ...Object.fromEntries(params), date: selectedDate, meal })}`;
 
-    fetchCampusMenus(dateKey, controller.signal)
-      .then((items) => {
-        if (!controller.signal.aborted) setMenus({ date: dateKey, items });
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setMenus({ date: dateKey, items: [], error: true });
-      });
-
-    return () => controller.abort();
-  }, [dateKey]);
-
-  function changeDate(days) {
-    setMenus(null);
-    setSelectedMenuId(null);
-    setDate((previous) => new Date(previous.getTime() + days * 86400000));
+  function update(changes, replace = false) {
+    const next = new URLSearchParams(params);
+    Object.entries(changes).forEach(([key, value]) => {
+      if (value) next.set(key, value);
+      else next.delete(key);
+    });
+    setParams(next, { replace });
   }
 
-  const mealMenus = (currentMenus?.items || []).filter((menu) =>
-    menu.meal === meal.name || (!menu.meal && meal.name !== "아침")
-  );
-  const menuList = mealMenus.filter((menu) =>
-    (cafeteria === "전체" || menu.cafeteria === cafeteria) &&
-    (menu.name + " " + (menu.sides || "")).toLowerCase().includes(search.trim().toLowerCase())
-  );
-  const selectedMenu = menuList.find((menu) => menu.id === selectedMenuId);
+  let message = "조건에 맞는 메뉴가 없어요.";
+  if (!result) message = "스마트캠퍼스 식단을 불러오는 중이에요.";
+  else if (result.error) message = "스마트캠퍼스 식단을 불러오지 못했어요.";
+  else if (!mealMenus.length) message = "등록된 식단이 없어요.";
 
   return (
-    <main className={styles.home}>
-      <header className={styles.topbar}>
-        <span>한동대학교</span>
-        <label className={styles.search}>
-          <LuSearch aria-hidden="true" />
-          <input
-            type="search"
-            aria-label="메뉴 이름 검색"
-            placeholder="메뉴 이름으로 검색해 보세요"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-          />
-        </label>
-      </header>
-
-      <div className={styles.content}>
-        <section className={styles.panel} aria-labelledby="daily-menu-title">
-          <header className={styles.panelHeader}>
-            <span className={styles.panelIcon}><LuCalendarDays aria-hidden="true" /></span>
-            <div>
-              <h1 id="daily-menu-title">오늘의 식단</h1>
-              <p>날짜와 식사 시간을 선택해 보세요.</p>
+    <main className={compact ? `${styles.campusMain} ${styles.compact}` : styles.campusMain}>
+      <section className={styles.schedule} aria-labelledby="daily-menu-title">
+        <div className={styles.container}>
+          <div className={styles.scheduleHeading}>
+            <h1 id="daily-menu-title">{selectedDate === today ? "오늘의 식단" : "날짜별 식단"}</h1>
+            <div className={styles.weekControls}>
+              <span className={styles.month}>{weekLabel}</span>
+              <button type="button" className={styles.secondaryButton} onClick={() => update({ date: today, cafeteria: "" })}>오늘</button>
+              <div className={styles.arrows}>
+                <button type="button" aria-label="이전 주" onClick={() => update({ date: dateKey(shiftDate(date, -7)), cafeteria: "" })}><LuChevronLeft aria-hidden="true" /></button>
+                <button type="button" aria-label="다음 주" onClick={() => update({ date: dateKey(shiftDate(date, 7)), cafeteria: "" })}><LuChevronRight aria-hidden="true" /></button>
+              </div>
             </div>
-          </header>
-
-          <div className={styles.date}>
-            <button type="button" aria-label="이전 날짜" onClick={() => changeDate(-1)}>
-              <LuChevronLeft aria-hidden="true" />
-            </button>
-            <time dateTime={dateKey} aria-live="polite">
-              <LuCalendarDays aria-hidden="true" />
-              {dateFormatter.format(date)}
-            </time>
-            <button type="button" aria-label="다음 날짜" onClick={() => changeDate(1)}>
-              <LuChevronRight aria-hidden="true" />
-            </button>
           </div>
-
+          <div className={styles.week} role="group" aria-label="날짜 선택">
+            {weekdays.map((day, index) => {
+              const dayDate = shiftDate(monday, index);
+              const key = dateKey(dayDate);
+              return (
+                <button
+                  key={key} type="button"
+                  aria-label={fullDate.format(dayDate)}
+                  aria-current={key === today ? "date" : undefined}
+                  aria-pressed={key === selectedDate}
+                  onClick={() => update({ date: key, cafeteria: "" })}
+                >
+                  <span>{day}</span>
+                  <strong>{dayDate.getUTCDate()}</strong>
+                </button>
+              );
+            })}
+          </div>
           <div className={styles.meals} role="group" aria-label="식사 시간">
             {meals.map((item) => (
-              <button
-                type="button"
-                key={item.name}
-                aria-pressed={meal.name === item.name}
-                onClick={() => setMeal(item)}
-              >
-                <item.Icon aria-hidden="true" />
-                {item.name}
-              </button>
+              <button key={item} type="button" aria-pressed={meal === item} onClick={() => update({ meal: item, cafeteria: "" })}>{item}</button>
             ))}
           </div>
-
-          <div className={styles.toolbar}>
-            <div className={styles.cafeterias} role="group" aria-label="식당">
-              {["전체", ...cafeterias].map((name) => (
-                <button type="button" key={name} aria-pressed={cafeteria === name} onClick={() => setCafeteria(name)}>
-                  {name}
-                </button>
-              ))}
+        </div>
+      </section>
+      <div className={`${styles.container} ${styles.content}`}>
+        <section className={styles.menuSection} aria-labelledby="menu-title">
+          <div className={styles.menuToolbar}>
+            <div className={styles.sectionHeading}>
+              <h2 id="menu-title" className={compact ? "sr-only" : undefined}>{meal} 메뉴</h2>
+              <label className={styles.search}>
+                <LuSearch aria-hidden="true" />
+                <input type="search" aria-label="메뉴 검색" placeholder="메뉴 검색" value={query} onChange={(event) => update({ q: event.target.value }, true)} />
+              </label>
             </div>
-            <span className={styles.hours}><LuClock aria-hidden="true" />{meal.time}</span>
+            {!!cafeterias.length && (
+              <div className={styles.cafeterias} role="group" aria-label="식당 필터">
+                {["", ...cafeterias].map((name) => {
+                  const status = serviceByCafeteria.get(name)?.status;
+                  return (
+                    <button key={name} type="button" aria-pressed={cafeteria === name} onClick={() => update({ cafeteria: name })}>
+                      {name || "전체"}
+                      {status && <span className={styles.filterStatus}>{status}</span>}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
-          {!currentMenus ? (
-            <p className={styles.emptyMenu} role="status">스마트캠퍼스 식단을 불러오는 중이에요.</p>
-          ) : currentMenus.error ? (
-            <p className={styles.emptyMenu} role="status">스마트캠퍼스 식단을 불러오지 못했어요.</p>
-          ) : menuList.length === 0 ? (
-            <p className={styles.emptyMenu} role="status">조건에 맞는 메뉴가 없어요.</p>
-          ) : (
-            <ul className={styles.menuList} aria-label="식단 메뉴">
-              {menuList.map((menu) => (
-                <li key={menu.id} className={styles.menuCard}>
-                  <button
-                    type="button"
-                    className={styles.menuButton}
-                    aria-expanded={selectedMenuId === menu.id}
-                    onClick={() => setSelectedMenuId(selectedMenuId === menu.id ? null : menu.id)}
-                  >
-                    <span>
-                      <small>{menu.cafeteria}</small>
-                      <strong>{menu.name}</strong>
-                      {menu.sides && <small>{menu.sides}</small>}
-                    </span>
-                    <LuChevronRight aria-hidden="true" />
-                  </button>
-                  {selectedMenuId === menu.id && (
-                    <div className={styles.menuDetail}>
-                      <p className={styles.menuRating}>평균 별점 — · 리뷰 0개</p>
-                      <h2>최근 리뷰</h2>
-                      <p>아직 작성된 리뷰가 없어요.</p>
-                      <button
-                        type="button"
-                        className={styles.writeReview}
-                        aria-haspopup="dialog"
-                        onClick={() => reviewDialog.current.showModal()}
-                      >
-                        <LuPencil aria-hidden="true" />
-                        리뷰 작성
-                      </button>
+          {(showSampleRatings || cafeterias.length > 0) && (
+            <div className={styles.menuNotes}>
+              {cafeterias.length > 0 && <a href={diningGuide}>학기 중 운영시간 기준 · 방학·공휴일 변동 가능</a>}
+              {showSampleRatings && <span>샘플 별점 · 화면 확인용 예시</span>}
+            </div>
+          )}
+          {groups.length ? (
+            <div className={styles.cafeteriaGrid} data-single={groups.length === 1} role="group" aria-label="식당별 메뉴">
+              {groups.map(({ name, menus }) => {
+                const { hours } = serviceByCafeteria.get(name);
+                return (
+                  <section className={styles.menuGroup} key={name}>
+                    <div className={styles.cafeteriaHeading}>
+                      <h3>{name}</h3>
+                      {hours && <span>{hours}</span>}
                     </div>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
-          {selectedMenu && (
-            <CampusReviewForm key={selectedMenu.id} dialogRef={reviewDialog} menu={selectedMenu} />
-          )}
+                    <ul>
+                      {menus.map((menu) => {
+                        const reviews = (sampleReviews ?? reviewsByMenu)?.get(menu.id);
+                        const average = reviews?.length ? (reviews.reduce((sum, review) => sum + review.rating, 0) / reviews.length).toFixed(1) : null;
+                        const firstReview = !average && Boolean(reviewsByMenu || showSampleRatings);
+                        return (
+                          <li key={menu.id}>
+                            <Link className={styles.menuRow} to={`/campus/menu/${menu.id}${search}`} state={firstReview ? { writeReview: true } : undefined}>
+                              <span className={styles.menuCardBody}>
+                                <strong>{menu.name}</strong>
+                                {menu.kcal && <small>{menu.kcal} kcal</small>}
+                                {menu.sides && <small>{menu.sides}</small>}
+                              </span>
+                              <span className={styles.menuMeta}>
+                                {average ? (
+                                  <span className={styles.menuReviewSummary}>
+                                    <span className={styles.menuScore}>
+                                      <span className="sr-only">{showSampleRatings ? "샘플 별점" : "평균 별점"} 5점 만점에 {average}점</span>
+                                      <span aria-hidden="true">★ {average}</span>
+                                    </span>
+                                    <span>리뷰 {reviews.length}개</span>
+                                  </span>
+                                ) : <span>{firstReview ? "첫 리뷰 남기기" : "리뷰 보기"}</span>}
+                                <LuChevronRight aria-hidden="true" />
+                              </span>
+                            </Link>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </section>
+                );
+              })}
+            </div>
+          ) : <p className={styles.empty} role="status">{message}</p>}
         </section>
+
       </div>
     </main>
   );

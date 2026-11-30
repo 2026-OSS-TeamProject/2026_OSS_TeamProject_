@@ -4,10 +4,12 @@ import { Route, Routes, Navigate } from "react-router-dom";
 import Home from "./pages/Home";
 import CampusRanking from "./pages/CampusRanking";
 import CampusHome from "./pages/CampusHome";
+import CampusLayout from "./components/CampusLayout";
+import CampusMenuDetail from "./pages/CampusMenuDetail";
+import CampusMyReviews from "./pages/CampusMyReviews";
 import MenuPage from "./pages/MenuPage";
 import About from "./pages/About";
 import Rateus from "./pages/Rateus";
-import News from "./pages/News";
 import NotFound from "./pages/NotFound";
 import Loader from "./components/Loader/Loader";
 import { ThemeProvider } from "./themeContext";
@@ -15,7 +17,6 @@ import ContactUs from "./pages/ContactUs";
 // import Contributors from "./pages/Contributors";
 
 import { Contributors } from "./pages/Contributors";
-import Navbar from "./components/Navbar";
 
 
 import Newss from "./components/Blog/newss";
@@ -49,10 +50,14 @@ function App() {
     {!preloader  ? <Loader />  :  <div className="">
 
         <Routes>
-          <Route path="/" element={<Navigate to="/home" replace />} />
+          <Route path="/" element={<Navigate to="/campus" replace />} />
           <Route path="/contact" element={<ContactUs />} />
-          <Route path="/campus/ranking" element={<CampusRanking />} />
-          <Route path="/campus" element={<CampusHome />} />
+          <Route path="/campus" element={<CampusLayout />}>
+            <Route index element={<CampusHome />} />
+            <Route path="menu/:menuId" element={<CampusMenuDetail />} />
+            <Route path="ranking" element={<CampusRanking />} />
+            <Route path="reviews" element={<CampusMyReviews />} />
+          </Route>
           <Route path="/contributors" element={<Contributors/>}/>
 
           <Route
