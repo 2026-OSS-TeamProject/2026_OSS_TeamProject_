@@ -115,6 +115,27 @@
 .menuScore { color: #AA4619; font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .menuRating { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
+.aside { display: flex; flex-direction: column; align-self: start; gap: 14px; }
+.weather { padding: 19px 18px 16px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); }
+.weatherTop { display: flex; align-items: center; gap: 8px; }
+.weatherTop svg { flex: none; font-size: 19px; }
+.weatherTop h2 { flex: 1; }
+.weatherTop > strong { font-size: 24px; font-weight: 500; line-height: 1.2; }
+.weatherCondition { color: var(--muted); font-size: 13px; margin: 0 0 0 27px; }
+.weatherPick {
+  display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 13px;
+  padding: 9px 11px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface);
+}
+.weatherPick:hover { border-color: var(--muted); }
+.weatherPick:hover strong, .guideLink:hover strong { text-decoration: underline; text-underline-offset: 3px; }
+.weatherPick small, .weatherPick strong, .weatherPick span span, .guideLink small { display: block; }
+.weatherPick small, .weatherPick span span, .guideLink small { color: var(--muted); font-size: 13px; }
+.weatherPick strong { font-size: 15px; font-weight: 400; }
+.weatherPick span span { color: var(--ink); font-size: 14px; font-weight: 500; }
+.guideLink strong { font-size: 15px; font-weight: 500; }
+.weatherPick svg, .guideLink svg { flex: none; color: var(--muted); font-size: 18px; }
+.guideLink { display: flex; align-items: center; gap: 10px; padding: 12px 4px; border-bottom: 1px solid var(--line); }
+.guideLink > span { flex: 1; }
 .footer { margin-top: auto; border-top: 1px solid var(--line); background: var(--surface); color: var(--muted); font-size: 13px; }
 .footer .container { display: flex; align-items: center; gap: 15px; min-height: 64px; }
 .footer strong { color: var(--ink); font-weight: 500; }
@@ -260,6 +281,11 @@
 .reference .menuSection { grid-area: menu; min-width: 0; }
 .reference .sectionHeading { min-height: 40px; }
 
+.reference .aside { grid-area: aside; gap: 10px; }
+.reference .weather { padding: 12px 14px; background: var(--background); }
+.reference .weatherTop > strong { font-size: 20px; }
+.reference .weatherPick { margin-top: 8px; }
+.reference .guideLink { padding: 8px 4px; }
 .reference .footer { background: var(--ink); color: var(--line); }
 .reference .footer strong { color: var(--background); }
 

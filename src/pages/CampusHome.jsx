@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useOutletContext, useSearchParams } from "react-router-dom";
-import { LuChevronLeft, LuChevronRight, LuSearch } from "react-icons/lu";
+import { LuArrowRight, LuChevronLeft, LuChevronRight, LuMapPin, LuSearch } from "react-icons/lu";
+import CampusWeather from "../components/CampusWeather";
 import { campusMealClock, diningGuide, diningHours, diningStatus, meals } from "../data/campusDining";
 import { campusToday, dateKey, shiftDate, useCampusMenus, validDate } from "../data/useCampusMenus";
 import useCampusReviews, { isSampleReviewPreview, sampleReviewsFor } from "../data/useCampusReviews";
@@ -189,6 +190,14 @@ export default function CampusHome() {
           ) : <p className={styles.empty} role="status">{message}</p>}
         </section>
 
+        <aside className={styles.aside} aria-label="날씨와 식당 안내">
+          <CampusWeather menus={selectedDate === today ? mealMenus : []} search={search} />
+          <Link className={styles.guideLink} to="/campus/dining">
+            <LuMapPin aria-hidden="true" />
+            <span><strong>식당 안내</strong><small>위치와 운영시간</small></span>
+            <LuArrowRight aria-hidden="true" />
+          </Link>
+        </aside>
       </div>
     </main>
   );

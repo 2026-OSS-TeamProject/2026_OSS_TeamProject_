@@ -5,6 +5,7 @@ import Home from "./pages/Home";
 import CampusRanking from "./pages/CampusRanking";
 import CampusHome from "./pages/CampusHome";
 import CampusLayout from "./components/CampusLayout";
+import CampusDining from "./pages/CampusDining";
 import CampusMenuDetail from "./pages/CampusMenuDetail";
 import CampusMyReviews from "./pages/CampusMyReviews";
 import MenuPage from "./pages/MenuPage";
@@ -54,6 +55,7 @@ function App() {
           <Route path="/contact" element={<ContactUs />} />
           <Route path="/campus" element={<CampusLayout />}>
             <Route index element={<CampusHome />} />
+            <Route path="dining" element={<CampusDining />} />
             <Route path="menu/:menuId" element={<CampusMenuDetail />} />
             <Route path="ranking" element={<CampusRanking />} />
             <Route path="reviews" element={<CampusMyReviews />} />
