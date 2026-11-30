@@ -4,7 +4,7 @@ import { LuArrowRight, LuChevronLeft, LuChevronRight, LuMapPin, LuSearch } from 
 import CampusWeather from "../components/CampusWeather";
 import { campusMealClock, diningGuide, diningHours, diningStatus, meals } from "../data/campusDining";
 import { campusToday, dateKey, shiftDate, useCampusMenus, validDate } from "../data/useCampusMenus";
-import useCampusReviews, { isSampleReviewPreview, sampleReviewsFor } from "../data/useCampusReviews";
+import useCampusReviews, { sampleReviewsFor } from "../data/useCampusReviews";
 import styles from "./CampusHome.module.css";
 
 const weekdays = ["월", "화", "수", "목", "금", "토", "일"];
@@ -12,8 +12,8 @@ const fullDate = new Intl.DateTimeFormat("ko-KR", { month: "long", day: "numeric
 
 export default function CampusHome() {
   const [params, setParams] = useSearchParams();
-  const compact = useOutletContext() === "compact";
-  const showSampleRatings = isSampleReviewPreview(params);
+  const { layout, draftReviews, reviewPreview: showSampleRatings } = useOutletContext();
+  const compact = layout === "compact";
   const [now, setNow] = useState(() => new Date(Date.now()));
   useEffect(() => {
     const timer = setInterval(() => setNow(new Date(Date.now())), 30_000);
@@ -40,7 +40,10 @@ export default function CampusHome() {
   const result = useCampusMenus(selectedDate);
   const reviewsByMenu = useCampusReviews(!showSampleRatings);
   const sampleReviews = showSampleRatings
-    ? new Map(result?.items.map((menu, index) => [menu.id, sampleReviewsFor(index)]))
+    ? new Map(result?.items.map((menu, index) => {
+      const draft = draftReviews[menu.id];
+      return [menu.id, draft ? [draft, ...sampleReviewsFor(index)] : sampleReviewsFor(index)];
+    }))
     : null;
   const mealMenus = (result?.items || []).filter((menu) =>
     menu.meal === meal || (!menu.meal && meal !== "아침")

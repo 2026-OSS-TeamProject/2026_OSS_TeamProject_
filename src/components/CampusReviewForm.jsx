@@ -1,16 +1,24 @@
 import React, { useState } from "react";
 import styles from "../pages/CampusHome.module.css";
 
-export default function CampusReviewForm({ dialogRef, menu }) {
-  const [showPreviewMessage, setShowPreviewMessage] = useState(false);
-
-  function hidePreviewMessage() {
-    setShowPreviewMessage(false);
-  }
+export default function CampusReviewForm({ dialogRef, menu, draft, onSave }) {
+  const [message, setMessage] = useState("");
 
   function handleSubmit(event) {
     event.preventDefault();
-    setShowPreviewMessage(true);
+    if (!onSave) {
+      setMessage("리뷰 저장 기능을 준비 중이에요.");
+      return;
+    }
+    const fields = new FormData(event.currentTarget);
+    const rating = Number(fields.get("rating"));
+    const text = String(fields.get("review") ?? "").trim();
+    if (!text || !Number.isInteger(rating) || rating < 1 || rating > 5) {
+      setMessage("별점과 리뷰 내용을 확인해 주세요.");
+      return;
+    }
+    onSave({ rating, text });
+    dialogRef.current.close();
   }
 
   return (
@@ -18,10 +26,10 @@ export default function CampusReviewForm({ dialogRef, menu }) {
       className={styles.reviewDialog}
       ref={dialogRef}
       aria-labelledby="review-title"
-      onClose={hidePreviewMessage}
+      onClose={() => setMessage("")}
     >
-      <h2 id="review-title">리뷰 작성</h2>
-      <form className={styles.reviewForm} onInput={hidePreviewMessage} onSubmit={handleSubmit}>
+      <h2 id="review-title">{draft ? "리뷰 수정" : "리뷰 작성"}</h2>
+      <form className={styles.reviewForm} onInput={() => setMessage("")} onSubmit={handleSubmit}>
         <label>
           식당
           <input name="cafeteria" type="text" value={menu.cafeteria} readOnly />
@@ -41,18 +49,13 @@ export default function CampusReviewForm({ dialogRef, menu }) {
         </label>
         <label>
           리뷰
-          <textarea name="review" rows={4} placeholder="소감을 남겨 주세요" required />
+          <textarea name="review" rows={4} maxLength={500} placeholder="소감을 남겨 주세요" required />
         </label>
-        <label>
-          사진 첨부 (선택)
-          <input name="photo" type="file" accept="image/*" />
-        </label>
-        {showPreviewMessage && (
-          <p className={styles.reviewNotice} role="status">미리보기에서는 리뷰를 저장하지 않아요.</p>
-        )}
+        {onSave && <p className={styles.reviewNotice}>미리보기 리뷰는 새로고침하면 사라져요.</p>}
+        {message && <p className={styles.reviewNotice} role="status">{message}</p>}
         <div className={styles.reviewButtons}>
           <button type="button" onClick={() => dialogRef.current.close()}>취소</button>
-          <button type="submit" className={styles.writeReview}>리뷰 추가</button>
+          <button type="submit" className={styles.writeReview}>{draft ? "변경 저장" : "리뷰 등록"}</button>
         </div>
       </form>
     </dialog>

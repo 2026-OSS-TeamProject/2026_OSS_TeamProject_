@@ -1,13 +1,33 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { LuUtensils } from "react-icons/lu";
+import { isSampleReviewPreview } from "../data/useCampusReviews";
 import styles from "../pages/CampusHome.module.css";
 
 export default function CampusLayout() {
   const { pathname, search } = useLocation();
-  const layout = process.env.NODE_ENV !== "production" ? new URLSearchParams(search).get("layout") : null;
+  const params = new URLSearchParams(search);
+  const layout = process.env.NODE_ENV !== "production" ? params.get("layout") : null;
   const reference = layout !== "classic" && layout !== "compact";
-  const layoutSearch = reference ? "" : `?layout=${layout}`;
+  const reviewPreview = isSampleReviewPreview(params);
+  const previewParams = new URLSearchParams();
+  if (!reference) previewParams.set("layout", layout);
+  if (reviewPreview) previewParams.set("ratings", "sample");
+  const previewQuery = previewParams.toString();
+  const previewSearch = previewQuery ? `?${previewQuery}` : "";
+  const [draftReviews, setDraftReviews] = useState({});
+
+  function saveDraft(menu, review) {
+    setDraftReviews((current) => ({ ...current, [menu.id]: { ...review, menu, mine: true } }));
+  }
+
+  function deleteDraft(menuId) {
+    setDraftReviews((current) => {
+      const next = { ...current };
+      delete next[menuId];
+      return next;
+    });
+  }
 
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -25,19 +45,19 @@ export default function CampusLayout() {
           </div>
         )}
         <div className={styles.container}>
-          <Link className={styles.brand} to={`/campus${layoutSearch}`} aria-label="한동한끼 식단">
+          <Link className={styles.brand} to={`/campus${previewSearch}`} aria-label="한동한끼 식단">
             <span><LuUtensils aria-hidden="true" /></span>
             한동한끼
           </Link>
           <nav className={styles.nav} aria-label="주 메뉴">
-            <NavLink to={`/campus${layoutSearch}`} end className={pathname.startsWith("/campus/menu/") ? styles.sectionActive : undefined}>홈</NavLink>
-            <NavLink to={`/campus/ranking${layoutSearch}`}>랭킹</NavLink>
-            <NavLink to={`/campus/reviews${layoutSearch}`}>나의 리뷰</NavLink>
+            <NavLink to={`/campus${previewSearch}`} end className={pathname.startsWith("/campus/menu/") ? styles.sectionActive : undefined}>홈</NavLink>
+            <NavLink to={`/campus/ranking${previewSearch}`}>랭킹</NavLink>
+            <NavLink to={`/campus/reviews${previewSearch}`}>나의 리뷰</NavLink>
           </nav>
           <span className={styles.school}>한동대학교 학식</span>
         </div>
       </header>
-      <Outlet context={layout} />
+      <Outlet context={{ layout, draftReviews, saveDraft, deleteDraft, reviewPreview }} />
       <footer className={styles.footer}>
         <div className={styles.container}>
           <strong>한동한끼</strong>

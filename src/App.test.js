@@ -17,8 +17,10 @@ test.each(["/", "/campus?layout=compact", "/campus?ratings=sample"])("preserves 
   else delete process.env.REACT_APP_BASE_URL;
   const scroll = jest.spyOn(window, "scrollTo").mockImplementation(() => {});
   const originalShowModal = HTMLDialogElement.prototype.showModal;
+  const originalClose = HTMLDialogElement.prototype.close;
   const showModal = jest.fn(function () { this.setAttribute("open", ""); });
   HTMLDialogElement.prototype.showModal = showModal;
+  HTMLDialogElement.prototype.close = function () { this.removeAttribute("open"); };
   const haksik = [{}, {}, {}, { menu_kor: "등심돈까스\n우동\n라면" }];
   haksik[mealIndex] = { menu_kor: "미트볼\n콩나물국", price: "4,200 원", kcal: "450 kcal" };
   global.fetch = jest.fn(async (url) => ({
@@ -82,8 +84,33 @@ test.each(["/", "/campus?layout=compact", "/campus?ratings=sample"])("preserves 
       expect(within(cards).getByRole("heading", { name: "H:plate" })).toBeInTheDocument();
       fireEvent.click(screen.getByRole("link", { name: /라면.*첫 리뷰 남기기/ }));
       expect(await screen.findByRole("heading", { name: "라면" })).toBeInTheDocument();
-      expect(await screen.findByRole("dialog", { name: "리뷰 작성" })).toBeInTheDocument();
+      const create = within(await screen.findByRole("dialog", { name: "리뷰 작성" }));
       expect(showModal).toHaveBeenCalledTimes(1);
+
+      fireEvent.change(create.getByLabelText("별점"), { target: { value: "4" } });
+      fireEvent.change(create.getByLabelText("리뷰"), { target: { value: "면이 쫄깃했어요." } });
+      fireEvent.click(create.getByRole("button", { name: "리뷰 등록" }));
+      expect(screen.getByText("내 리뷰")).toBeInTheDocument();
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole("link", { name: "나의 리뷰" }));
+      expect(screen.getByText("면이 쫄깃했어요.")).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole("link", { name: "라면 리뷰 수정" }));
+      const edit = within(await screen.findByRole("dialog", { name: "리뷰 수정" }));
+      expect(edit.getByLabelText("별점")).toHaveValue("4");
+      expect(edit.getByLabelText("리뷰")).toHaveValue("면이 쫄깃했어요.");
+      fireEvent.change(edit.getByLabelText("별점"), { target: { value: "5" } });
+      fireEvent.change(edit.getByLabelText("리뷰"), { target: { value: "국물도 맛있었어요." } });
+      fireEvent.click(edit.getByRole("button", { name: "변경 저장" }));
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole("link", { name: "나의 리뷰" }));
+      expect(screen.getByText("국물도 맛있었어요.")).toBeInTheDocument();
+      expect(screen.getByText("★ 5.0")).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole("button", { name: "라면 리뷰 삭제" }));
+      expect(screen.getByRole("group", { name: "라면 리뷰 삭제 확인" })).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "삭제 확인" }));
+      expect(screen.getByText("아직 작성한 리뷰가 없어요.")).toBeInTheDocument();
     }
 
     fireEvent.click(screen.getByRole("link", { name: "랭킹" }));
@@ -99,6 +126,8 @@ test.each(["/", "/campus?layout=compact", "/campus?ratings=sample"])("preserves 
     else process.env.REACT_APP_BASE_URL = originalBaseUrl;
     if (originalShowModal === undefined) delete HTMLDialogElement.prototype.showModal;
     else HTMLDialogElement.prototype.showModal = originalShowModal;
+    if (originalClose === undefined) delete HTMLDialogElement.prototype.close;
+    else HTMLDialogElement.prototype.close = originalClose;
     clock.mockRestore();
     scroll.mockRestore();
   }

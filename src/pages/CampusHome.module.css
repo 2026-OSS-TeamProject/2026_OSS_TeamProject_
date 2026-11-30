@@ -149,6 +149,12 @@
 .reviewList { display: grid; gap: 12px; margin: 16px 0 0; padding: 0; list-style: none; }
 .reviewList li { padding: 14px 16px; }
 .reviewList p { margin: 4px 0 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.ownReview { margin-inline-start: 8px; color: var(--ink); font-size: 13px; font-weight: 500; }
+.myReviewList { max-width: 780px; }
+.myReviewHeading, .myReviewActions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.myReviewHeading { justify-content: space-between; }
+.myReviewHeading h2 { font-size: 16px; overflow-wrap: anywhere; }
+.myReviewActions { justify-content: flex-end; margin-top: 12px; font-size: 13px; }
 .empty { padding: 25px 0; color: var(--muted); font-size: 13px; }
 .rankingEmpty { display: grid; justify-items: center; gap: 14px; margin-top: 24px; padding: 56px 12px; border-top: 2px solid var(--line); border-bottom: 1px solid var(--line); color: var(--muted); font-size: 13px; }
 .tableWrap { overflow-x: auto; margin: 24px 0 16px; }
