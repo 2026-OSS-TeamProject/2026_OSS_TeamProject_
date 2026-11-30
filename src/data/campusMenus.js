@@ -1,10 +1,6 @@
-const menuUrl = "https://smart.handong.edu/api/service/menu";
-const mealNames = ["아침", "점심", "저녁"];
+import { meals, studentCafeterias } from "./campusDining";
 
-// API 응답에는 코너 이름이 없어 학생식당 배열의 순서로 구분한다.
-const studentCafeterias = [
-  "든든한동", "든든한동", "든든한동", "H:plate", "Asian Market", "Han's Deli", "따스한동",
-];
+const menuUrl = "https://smart.handong.edu/api/service/menu";
 
 export async function fetchCampusMenus(date, signal) {
   const response = await fetch(`${menuUrl}?date=${date.replace(/-/g, "")}`, { signal });
@@ -15,28 +11,39 @@ export async function fetchCampusMenus(date, signal) {
 
   return [
     ...haksik.flatMap((entry, index) => {
+      // API 응답에는 코너 이름이 없어 학생식당 배열의 순서로 구분한다.
       const cafeteria = studentCafeterias[index] || "학생식당";
-      return readMenu(entry, `${date}-haksik-${index}`, cafeteria, mealNames[index], index < 3);
+      return readMenu(entry, `${date}-haksik-${index}`, cafeteria, meals[index], index < 3);
     }),
     ...moms.flatMap((entry, index) =>
-      readMenu(entry, `${date}-moms-${index}`, "맘스키친", mealNames[index], index === 0)
+      readMenu(entry, `${date}-moms-${index}`, "맘스키친", meals[index], index === 0)
     ),
   ];
 }
 
 function readMenu(entry, id, cafeteria, meal, isSet) {
   const lines = (entry?.menu_kor || "").split(/\r?\n/)
-    .map((line) => line.trim())
+    .map((line) => line.trim().replace(/\\'/g, "'"))
     .filter((line) => line && !/^-?\s*원산지\s*:/.test(line));
   if (!lines.length) return [];
 
+  const facts = { price: menuNumber(entry.price, /원$/), kcal: menuNumber(entry.kcal, /kcal$/i) };
   if (isSet) {
     let name = lines.shift();
     if (lines[0]?.startsWith("&")) name += " " + lines.shift();
-    return [{ id, cafeteria, meal, name, sides: lines.join(" · ") }];
+    return [{ id, cafeteria, meal, name, sides: lines.join(" · "), ...facts }];
   }
 
   const sidesIndex = lines.findIndex((line) => line.startsWith("*"));
   const dishes = sidesIndex === -1 ? lines : lines.slice(0, sidesIndex);
-  return dishes.map((name, index) => ({ id: `${id}-${index}`, cafeteria, meal, name }));
+  return dishes.map((name, index) => ({
+    id: `${id}-${index}`, cafeteria, meal, name, ...(dishes.length === 1 ? facts : {}),
+  }));
+}
+
+function menuNumber(value, unit) {
+  const text = String(value ?? "").trim().replace(unit, "").trim();
+  if (!/^(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d+)?$/.test(text)) return null;
+  const number = Number(text.replaceAll(",", ""));
+  return Number.isFinite(number) && number > 0 ? number : null;
 }
