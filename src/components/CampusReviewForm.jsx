@@ -1,8 +1,29 @@
 import React, { useState } from "react";
+import CampusReviewPhoto from "./CampusReviewPhoto";
 import styles from "../pages/CampusHome.module.css";
+
+const photoTypes = ["image/jpeg", "image/png", "image/webp"];
 
 export default function CampusReviewForm({ dialogRef, menu, draft, onSave }) {
   const [message, setMessage] = useState("");
+  const [photoChange, setPhotoChange] = useState(undefined);
+  const photo = photoChange === undefined ? draft?.photo : photoChange;
+
+  function selectPhoto(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+    if (!photoTypes.includes(file.type) || file.size === 0 || file.size > 5 * 1024 * 1024) {
+      event.target.value = "";
+      setMessage("5MB 이하의 JPG, PNG, WebP 사진을 선택해 주세요.");
+      return;
+    }
+    setPhotoChange(file);
+  }
+
+  function reset() {
+    setMessage("");
+    setPhotoChange(undefined);
+  }
 
   function handleSubmit(event) {
     event.preventDefault();
@@ -17,7 +38,7 @@ export default function CampusReviewForm({ dialogRef, menu, draft, onSave }) {
       setMessage("별점과 리뷰 내용을 확인해 주세요.");
       return;
     }
-    onSave({ rating, text });
+    onSave({ rating, text, photo });
     dialogRef.current.close();
   }
 
@@ -26,7 +47,7 @@ export default function CampusReviewForm({ dialogRef, menu, draft, onSave }) {
       className={styles.reviewDialog}
       ref={dialogRef}
       aria-labelledby="review-title"
-      onClose={() => setMessage("")}
+      onClose={reset}
     >
       <h2 id="review-title">{draft ? "리뷰 수정" : "리뷰 작성"}</h2>
       <form className={styles.reviewForm} onInput={() => setMessage("")} onSubmit={handleSubmit}>
@@ -51,7 +72,24 @@ export default function CampusReviewForm({ dialogRef, menu, draft, onSave }) {
           리뷰
           <textarea name="review" rows={4} maxLength={500} placeholder="소감을 남겨 주세요" required />
         </label>
-        {onSave && <p className={styles.reviewNotice}>미리보기 리뷰는 새로고침하면 사라져요.</p>}
+        {onSave && (
+          <>
+            <label>
+              사진 첨부 (선택)
+              <input name="photo" type="file" accept={photoTypes.join(",")} onChange={selectPhoto} />
+            </label>
+            {photo && (
+              <div>
+                <CampusReviewPhoto photo={photo} />
+                <button type="button" className={styles.secondaryButton} onClick={(event) => {
+                  event.currentTarget.form.elements.photo.value = "";
+                  setPhotoChange(null);
+                }}>사진 제거</button>
+              </div>
+            )}
+            <p className={styles.reviewNotice}>미리보기 리뷰와 사진은 새로고침하면 사라져요.</p>
+          </>
+        )}
         {message && <p className={styles.reviewNotice} role="status">{message}</p>}
         <div className={styles.reviewButtons}>
           <button type="button" onClick={() => dialogRef.current.close()}>취소</button>
