@@ -1,21 +1,16 @@
-import React from "react";
-import { LuTrophy } from "react-icons/lu";
-import CampusSidebar from "../components/CampusSidebar.jsx";
-import styles from "./CampusRanking.module.css";
+import { Link } from "react-router-dom";
+import styles from "./CampusHome.module.css";
 
-export default function CampusRanking({ homePath }) {
+export default function CampusRanking() {
   return (
-    <div className={styles.page}>
-      <CampusSidebar homePath={homePath} />
-      <main className={styles.main}>
-        <section className={styles.panel} aria-labelledby="ranking-title">
-          <h1 id="ranking-title">리뷰 랭킹</h1>
-          <div className={styles.empty}>
-            <LuTrophy aria-hidden="true" />
-            <p>아직 리뷰가 없어요.</p>
-          </div>
-        </section>
-      </main>
-    </div>
+    <main className={styles.subpage}>
+      <div className={styles.container}>
+        <h1>리뷰 랭킹</h1>
+        <div className={styles.rankingEmpty}>
+          <p>아직 등록된 리뷰가 없어요.</p>
+          <Link className={styles.secondaryButton} to="/campus">식단 보기</Link>
+        </div>
+      </div>
+    </main>
   );
 }

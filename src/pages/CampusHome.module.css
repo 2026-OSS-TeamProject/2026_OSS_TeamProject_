@@ -1,450 +1,311 @@
-.home {
-  --ink: #202b2a;
-  --muted: #546561;
-  --accent: #0f766e;
-  --line: #dfe8e5;
-  --tint: #e4f3f0;
-  flex: 1 1 auto;
-  min-width: 0;
-  min-height: 100dvh;
-  background: #f4f7f6;
+@import url("https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400..800&display=swap");
+
+.site {
+  --background: #FFFFFF;
+  --surface: #F5F5F5;
+  --ink: #222222;
+  --muted: #777777;
+  --line: #E5E5E5;
+  --accent: #F06423;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
   color: var(--ink);
-  font: 15px/1.5 "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+  background: var(--background);
+  font-family: "Noto Sans KR", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  font-size: 15px;
+  font-weight: 400;
+  letter-spacing: normal;
+  line-height: 1.6;
 }
 
-.home *, .home *::before, .home *::after {
-  box-sizing: border-box;
+.container { width: min(1120px, calc(100% - 64px)); margin-inline: auto; }
+.site :is(a, button, input, select, textarea):focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+.topbar { border-bottom: 1px solid var(--line); }
+.topbar .container { display: flex; align-items: center; gap: 54px; min-height: 71px; }
+.brand { display: inline-flex; align-items: center; gap: 10px; color: var(--ink); font-size: 23px; font-weight: 800; white-space: nowrap; }
+.brand > span { display: grid; width: 34px; height: 34px; place-items: center; background: var(--accent); color: #fff; border-radius: 8px; font-size: 19px; }
+.nav { display: flex; align-self: stretch; gap: 32px; }
+.nav a { display: grid; place-items: center; position: relative; color: var(--muted); font-weight: 400; white-space: nowrap; }
+.nav a:hover, .nav a[aria-current="page"], .nav .sectionActive { color: var(--ink); }
+.nav a[aria-current="page"], .nav .sectionActive { font-weight: 500; }
+.nav a[aria-current="page"]::after, .nav .sectionActive::after { content: ""; position: absolute; inset: auto 0 -1px; height: 3px; background: var(--accent); }
+.school { margin-left: auto; color: var(--muted); font-size: 13px; }
+
+.schedule { background: var(--surface); border-bottom: 1px solid var(--line); padding-top: 26px; }
+.scheduleHeading, .sectionHeading { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.scheduleHeading { align-items: flex-end; margin-bottom: 19px; }
+.eyebrow { margin: 0 0 4px; color: var(--muted); font-size: 13px; }
+.site h1 { margin: 0; font-size: 28px; line-height: 1.3; font-weight: 600; }
+.site h2 { margin: 0; font-size: 20px; line-height: 1.4; font-weight: 600; }
+.weekControls, .arrows { display: flex; align-items: center; gap: 7px; }
+.month { margin-right: 5px; font-size: 14px; font-weight: 500; white-space: nowrap; }
+.secondaryButton, .arrows button {
+  display: inline-flex; justify-content: center; align-items: center; min-height: 34px; padding: 0 11px;
+  border: 1px solid var(--line); border-radius: 6px; background: var(--background); font-size: 13px; font-weight: 500; white-space: nowrap;
+}
+.arrows { gap: 0; }
+.arrows button { width: 34px; padding: 0; font-size: 18px; }
+.arrows button:first-child { border-radius: 6px 0 0 6px; }
+.arrows button:last-child { border-left: 0; border-radius: 0 6px 6px 0; }
+.secondaryButton:hover, .arrows button:hover { background: var(--surface); }
+.week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; padding: 5px; border: 1px solid var(--line); border-radius: 9px; background: var(--background); }
+.week button { display: grid; justify-items: center; align-content: center; gap: 1px; min-width: 0; min-height: 62px; border-radius: 5px; }
+.week button > span { font-size: 13px; color: var(--muted); }
+.week button > strong { font-size: 18px; line-height: 1.2; font-weight: 500; font-variant-numeric: tabular-nums; }
+.week button:hover { background: var(--surface); }
+.week button[aria-pressed="true"] { background: var(--accent); color: var(--ink); }
+.week button[aria-pressed="true"] > span { color: inherit; }
+.week button[aria-current="date"]:not([aria-pressed="true"]) { color: var(--ink); background: var(--surface); }
+.meals { display: flex; gap: 26px; margin-top: 12px; }
+.meals button { min-width: 76px; min-height: 45px; padding: 0 12px; border-bottom: 3px solid transparent; color: var(--muted); font-size: 15px; font-weight: 400; }
+.meals button:hover, .meals button[aria-pressed="true"] { color: var(--ink); }
+.meals button[aria-pressed="true"] { border-color: var(--accent); font-weight: 500; }
+
+.content { display: grid; grid-template-columns: minmax(0, 1fr) 275px; gap: 42px; padding-block: 30px 58px; }
+.search { display: flex; align-items: center; gap: 8px; width: 190px; min-height: 37px; padding: 0 10px; border: 1px solid var(--line); border-radius: 6px; color: var(--muted); }
+.search svg { flex: none; }
+.search input { width: 100%; min-width: 0; outline-offset: 1px; border: 0; background: transparent; color: var(--ink); font: inherit; font-size: 14px; }
+.search input::placeholder { color: var(--muted); }
+.cafeterias {
+  display: flex; flex-wrap: wrap; gap: 6px; min-width: 0;
+  padding-block: 10px 12px; border-bottom: 1px solid var(--line);
+}
+.cafeterias button { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 12px; border-radius: 18px; background: var(--surface); color: var(--ink); font-size: 13px; font-weight: 500; }
+.cafeterias button:hover { background: var(--line); }
+.cafeterias button[aria-pressed="true"] { background: var(--ink); color: var(--background); }
+.filterStatus { color: var(--muted); font-size: 11px; font-weight: 400; }
+.cafeterias button[aria-pressed="true"] .filterStatus { color: var(--line); }
+.menuNotes {
+  display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px;
+  margin: 10px 0 0; color: var(--muted); font-size: 12px;
+}
+.menuNotes a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.cafeteriaGrid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr));
+  align-items: start; gap: 18px 14px; margin-top: 18px;
+}
+.cafeteriaGrid[data-single="true"] { grid-template-columns: minmax(0, 520px); }
+.menuGroup, .reviewList li {
+  border: 1px solid #DADADA;
+  border-radius: 8px;
+  background: var(--background);
+}
+.menuGroup { min-width: 0; }
+.cafeteriaHeading {
+  display: grid; gap: 2px; min-height: 77px; padding: 14px 16px;
+  border-bottom: 1px solid var(--line); border-radius: 7px 7px 0 0; background: var(--surface);
+}
+.cafeteriaHeading h3 { margin: 0; color: var(--ink); font-size: 18px; font-weight: 600; overflow-wrap: anywhere; }
+.cafeteriaHeading > span { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.menuGroup ul { margin: 0; padding: 0; list-style: none; }
+.menuGroup li + li { border-top: 1px solid var(--line); }
+.menuRow { display: grid; gap: 5px; padding: 11px 16px; }
+.menuRow:hover { background: var(--surface); }
+.menuGroup li:last-child .menuRow { border-radius: 0 0 7px 7px; }
+.site .menuRow:focus-visible { outline-offset: -3px; }
+.menuCardBody strong { display: block; font-size: 15px; font-weight: 400; overflow-wrap: anywhere; }
+.menuCardBody small { display: block; margin-top: 3px; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+.menuMeta {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  color: var(--ink); font-size: 13px;
+}
+.menuMeta svg { flex: none; color: var(--muted); font-size: 17px; }
+.menuReviewSummary { display: flex; align-items: baseline; gap: 8px; color: var(--muted); }
+.menuScore { color: #AA4619; font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.menuRating { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.aside { display: flex; flex-direction: column; align-self: start; gap: 14px; }
+.weather { padding: 19px 18px 16px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); }
+.weatherTop { display: flex; align-items: center; gap: 8px; }
+.weatherTop svg { flex: none; font-size: 19px; }
+.weatherTop h2 { flex: 1; }
+.weatherTop > strong { font-size: 24px; font-weight: 500; line-height: 1.2; }
+.weatherCondition { color: var(--muted); font-size: 13px; margin: 0 0 0 27px; }
+.weatherPick {
+  display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 13px;
+  padding: 9px 11px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface);
+}
+.weatherPick:hover { border-color: var(--muted); }
+.weatherPick:hover strong, .guideLink:hover strong { text-decoration: underline; text-underline-offset: 3px; }
+.weatherPick small, .weatherPick strong, .weatherPick span span, .guideLink small { display: block; }
+.weatherPick small, .weatherPick span span, .guideLink small { color: var(--muted); font-size: 13px; }
+.weatherPick strong { font-size: 15px; font-weight: 400; }
+.weatherPick span span { color: var(--ink); font-size: 14px; font-weight: 500; }
+.guideLink strong { font-size: 15px; font-weight: 500; }
+.weatherPick svg, .guideLink svg { flex: none; color: var(--muted); font-size: 18px; }
+.guideLink { display: flex; align-items: center; gap: 10px; padding: 12px 4px; border-bottom: 1px solid var(--line); }
+.guideLink > span { flex: 1; }
+.footer { margin-top: auto; border-top: 1px solid var(--line); background: var(--surface); color: var(--muted); font-size: 13px; }
+.footer .container { display: flex; align-items: center; gap: 15px; min-height: 64px; }
+.footer strong { color: var(--ink); font-weight: 500; }
+.footer a:hover, .textLink:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+.subpage { padding-block: 42px 68px; }
+.description { margin: 12px 0 0; color: var(--muted); font-size: 13px; }
+.textLink { display: inline-flex; align-items: center; gap: 6px; color: var(--ink); font-weight: 500; }
+.detailHeading { padding-block: 28px 34px; }
+.detailReviews { max-width: 780px; padding-top: 18px; border-top: 2px solid var(--line); }
+.reviewList { display: grid; gap: 12px; margin: 16px 0 0; padding: 0; list-style: none; }
+.reviewList li { padding: 14px 16px; }
+.reviewList p { margin: 4px 0 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.ownReview { margin-inline-start: 8px; color: var(--ink); font-size: 13px; font-weight: 500; }
+.myReviewList { max-width: 780px; }
+.myReviewHeading, .myReviewActions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.myReviewHeading { justify-content: space-between; }
+.myReviewHeading h2 { font-size: 16px; overflow-wrap: anywhere; }
+.myReviewActions { justify-content: flex-end; margin-top: 12px; font-size: 13px; }
+.empty { padding: 25px 0; color: var(--muted); font-size: 13px; }
+.rankingEmpty { display: grid; justify-items: center; gap: 14px; margin-top: 24px; padding: 56px 12px; border-top: 2px solid var(--line); border-bottom: 1px solid var(--line); color: var(--muted); font-size: 13px; }
+.tableWrap { overflow-x: auto; margin: 24px 0 16px; }
+.tableWrap table { width: 100%; border-top: 2px solid var(--line); font-variant-numeric: tabular-nums; }
+.tableWrap :is(th, td) { padding: 13px 12px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
+.tableWrap thead { background: var(--surface); }
+.tableWrap th { font-size: 14px; font-weight: 500; }
+.reviewDialog { width: min(440px, calc(100% - 32px)); max-height: calc(100% - 32px); padding: 23px; border: 1px solid var(--line); border-radius: 9px; color: var(--ink); }
+.reviewDialog::backdrop { background: rgb(0 0 0 / 40%); }
+.reviewForm { display: grid; gap: 12px; margin-top: 14px; }
+.reviewForm label { display: grid; gap: 4px; font-weight: 500; }
+.reviewForm :is(input, select, textarea) { min-width: 0; padding: 8px; border: 1px solid var(--line); border-radius: 5px; background: var(--background); font: inherit; font-weight: 400; }
+.reviewForm input[readonly] { background: var(--surface); }
+.reviewNotice { color: var(--muted); font-size: 13px; }
+.reviewButtons { display: flex; justify-content: flex-end; gap: 8px; }
+.reviewButtons button, .writeReview { min-height: 38px; padding: 0 13px; border-radius: 5px; font-weight: 500; }
+.reviewButtons button[type="button"] { border: 1px solid var(--line); }
+.writeReview { background: var(--accent); color: var(--ink); }
+.writeReview:hover { text-decoration: underline; }
+
+@media (max-width: 860px) {
+  .content { gap: 24px; grid-template-columns: minmax(0, 1fr) 224px; }
 }
 
-.home h1, .home p {
-  margin: 0;
+@media (max-width: 650px) {
+  .container { width: calc(100% - 32px); }
+  .topbar .container { flex-wrap: wrap; gap: 0; min-height: auto; }
+  .brand { min-height: 56px; font-size: 21px; }
+  .brand > span { width: 30px; height: 30px; font-size: 17px; }
+  .school { display: none; }
+  .nav { width: 100%; gap: 25px; min-height: 38px; }
+  .schedule { padding-top: 22px; }
+  .scheduleHeading { align-items: flex-start; flex-direction: column; gap: 14px; margin-bottom: 12px; }
+  .weekControls { width: 100%; }
+  .month { margin-right: auto; }
+  .week button { min-height: 53px; }
+  .meals { gap: 12px; }
+  .content { grid-template-columns: minmax(0, 1fr); padding-block: 21px 36px; }
+  .cafeterias { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .cafeterias button { flex: none; }
+  .site .cafeterias button:focus-visible { outline-offset: -2px; }
+  .search { width: 140px; }
+  .footer .container { flex-wrap: wrap; gap: 4px 12px; padding-block: 12px; }
 }
 
-.home button {
-  font: inherit;
-  color: inherit;
-  cursor: pointer;
-}
-
-.home button:focus-visible, .search:focus-within {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
-.topbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 20px;
-  padding: 12px 28px;
-  border-bottom: 1px solid var(--line);
-  background: #fff;
-  font-weight: 750;
-}
-
-.search {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: min(100%, 360px);
-  padding: 10px 13px;
-  border: 1px solid var(--line);
-  border-radius: 11px;
-  background: #f7f9f8;
-  color: var(--muted);
-}
-
-.search svg {
-  flex: none;
-  font-size: 20px;
-}
-
-.search input {
-  width: 100%;
-  padding: 0;
-  border: 0;
-  outline: 0;
-  background: transparent;
-  color: var(--ink);
-  font: inherit;
-  font-weight: 500;
-}
-
-.search input::placeholder {
-  color: var(--muted);
-}
-
-.content {
-  width: min(100%, 980px);
-  margin: auto;
-  padding: 30px 28px;
-}
-
-.panel {
-  padding: 26px;
-  border: 1px solid var(--line);
-  border-radius: 20px;
-  background: #fff;
-  box-shadow: 0 8px 24px #173d3310;
-}
-
-.panelHeader {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 22px;
-}
-
-.panelHeader h1 {
-  font-size: clamp(23px, 3.4vw, 32px);
-  line-height: 1.2;
-  letter-spacing: -0.045em;
-}
-
-.panelHeader p {
-  margin-top: 5px;
-  color: var(--muted);
-}
-
-.panelIcon {
+.compact .schedule { padding-block: 22px 12px; }
+.compact .schedule .container {
   display: grid;
-  flex: 0 0 48px;
-  height: 48px;
-  place-items: center;
-  border-radius: 12px;
-  background: var(--tint);
-  color: var(--accent);
-  font-size: 24px;
+  grid-template-columns: auto minmax(0, 410px) auto;
+  justify-content: start;
+  align-items: center;
+  gap: 12px 16px;
 }
-
-.home .writeReview {
-  display: inline-flex;
-  min-height: 40px;
+.compact .scheduleHeading { display: contents; }
+.compact .scheduleHeading h1 { grid-column: 1 / -1; }
+.compact .week { gap: 2px; padding: 2px; }
+.compact .week button {
+  display: flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  padding: 0 12px;
-  border: 0;
-  border-radius: 9px;
-  background: var(--accent);
-  color: #fff;
-  font-size: 13px;
-  font-weight: 750;
-  white-space: nowrap;
+  gap: 3px;
+  min-height: 34px;
+}
+.compact .week button > span { font-size: 12px; }
+.compact .week button > strong { font-size: 14px; }
+.compact .meals { gap: 6px; margin: 0; }
+.compact .meals button { min-width: 48px; min-height: 40px; padding-inline: 8px; }
+.compact .content { padding-top: 16px; }
+.compact .menuToolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-bottom: 10px; }
+.compact .search { width: 140px; min-height: 34px; }
+.compact .cafeterias { gap: 3px; }
+.compact .cafeterias button { padding-inline: 7px; }
+
+@media (max-width: 790px) {
+  .compact .schedule .container { grid-template-columns: minmax(0, 1fr) auto; justify-content: stretch; gap: 8px; }
+  .compact .weekControls { grid-column: 1 / -1; }
 }
 
-.home .writeReview:hover {
-  background: #0b655e;
+@media (max-width: 450px) {
+  .compact :is(.week, .meals) { grid-column: 1 / -1; }
 }
 
-.writeReview:active {
-  transform: translateY(1px);
-}
+.reference .container,
+.reference .campusMain { width: min(1360px, calc(100% - 64px)); margin-inline: auto; }
 
-.writeReview svg {
-  font-size: 17px;
-}
-
-.reviewDialog {
-  width: min(calc(100% - 28px), 420px);
-  max-height: calc(100dvh - 28px);
-  padding: 22px;
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  background: #fff;
-  color: var(--ink);
-  box-shadow: 0 14px 45px #173d3326;
-}
-
-.reviewDialog::backdrop {
-  background: #162e2a75;
-}
-
-.reviewDialog h2 {
-  margin: 0 0 16px;
-  font-size: 22px;
-}
-
-.reviewForm, .reviewForm label {
-  display: grid;
-  gap: 12px;
-}
-
-.reviewForm label {
-  gap: 5px;
-  font-weight: 700;
-}
-
-.reviewForm :is(input, select, textarea) {
-  width: 100%;
-  padding: 9px 10px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: #f9fbfa;
-  color: var(--ink);
-  font: inherit;
-  font-weight: 500;
-}
-.reviewForm textarea {
-  resize: vertical;
-}
-
-.reviewForm input::file-selector-button {
-  margin-inline-end: 8px;
-  padding: 5px 8px;
-  border: 0;
-  border-radius: 5px;
-  background: var(--tint);
-  color: var(--accent);
-  font: inherit;
-  cursor: pointer;
-}
-.reviewForm :is(input, select, textarea):focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
-}
-
-.reviewNotice {
-  color: var(--muted);
-  font-size: 13px;
-}
-
-.reviewButtons {
+.utility { background: var(--ink); color: var(--background); font-size: 12px; }
+.reference .utility .container {
   display: flex;
   justify-content: flex-end;
-  gap: 8px;
+  gap: 18px;
+  min-height: 32px;
 }
+.utility a:hover { text-decoration: underline; }
 
-.reviewButtons button[type="button"] {
-  padding: 0 12px;
-  border: 1px solid var(--line);
-  border-radius: 9px;
-  background: #fff;
-}
-
-
-.date, .meals {
-  display: flex;
-  align-items: center;
-  border-radius: 12px;
-}
-
-.date {
-  justify-content: space-between;
-  padding: 3px 5px;
-  border: 1px solid var(--line);
-  background: #f9fbfa;
-}
-
-.date time, .hours {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-}
-
-.date time {
-  font-size: 16px;
-  font-weight: 750;
-}
-
-.date time svg {
-  color: var(--accent);
-}
-
-.date button {
+.reference .topbar > .container {
   display: grid;
-  width: 44px;
-  height: 44px;
-  place-items: center;
-  border: 0;
-  border-radius: 8px;
-  background: transparent;
-  font-size: 21px;
+  grid-template-columns: 1fr auto 1fr;
+  gap: 18px;
+  min-height: 61px;
 }
+.reference .brand { justify-self: start; }
 
-.date button:hover {
-  background: var(--tint);
-  color: var(--accent);
-}
-
-.meals {
-  gap: 4px;
-  margin-top: 12px;
-  padding: 4px;
-  background: #edf3f1;
-}
-
-.meals button {
-  display: flex;
-  flex: 1;
-  min-height: 39px;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  border: 0;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--muted);
-  font-weight: 700;
-}
-
-.meals button[aria-pressed="true"] {
-  background: #fff;
-  color: var(--accent);
-  box-shadow: 0 2px 7px #173d3317;
-}
-
-.toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  margin-top: 18px;
-}
-
-.cafeterias {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.cafeterias button {
-  min-height: 36px;
-  padding: 4px 10px;
-  border: 1px solid var(--line);
-  border-radius: 100vw;
-  background: #fff;
-  color: var(--muted);
-  font-size: 13px;
-  font-weight: 700;
-}
-
-.cafeterias button[aria-pressed="true"] {
-  border-color: var(--tint);
-  background: var(--tint);
-  color: var(--accent);
-}
-
-.hours {
-  color: var(--muted);
-  font-size: 13px;
-  white-space: nowrap;
-}
-
-.menuList {
+.reference .campusMain {
   display: grid;
-  gap: 10px;
-  margin: 16px 0 0;
-  padding: 0;
-  list-style: none;
+  grid-template-columns: 260px minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+  grid-template-areas: "schedule menu" "aside menu";
+  gap: 14px 28px;
+  padding-block: 28px 56px;
 }
-
-.menuCard {
+.reference .schedule {
+  grid-area: schedule;
+  padding: 17px 15px 10px;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: 8px;
 }
+.reference .schedule .container { width: auto; }
+.reference .scheduleHeading { display: grid; justify-content: stretch; gap: 10px; margin-bottom: 10px; }
+.reference .weekControls { flex-wrap: wrap; justify-content: space-between; gap: 4px; }
+.reference .month { margin-right: auto; font-size: 13px; }
+.reference .arrows button { width: 28px; }
+.reference .week { gap: 1px; padding: 3px; }
+.reference .week button { min-height: 44px; }
+.reference .week button > span { font-size: 11px; }
+.reference .week button > strong { font-size: 14px; white-space: nowrap; }
+.reference .meals { gap: 0; margin-top: 5px; }
+.reference .meals button { flex: 1; min-width: 0; min-height: 37px; padding-inline: 6px; }
 
-.menuButton {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  width: 100%;
-  padding: 12px 16px;
-  border: 0;
-  border-radius: inherit;
-  background: white;
-  text-align: left;
-}
+.reference .content { display: contents; }
+.reference .menuSection { grid-area: menu; min-width: 0; }
+.reference .sectionHeading { min-height: 40px; }
 
-.menuButton:hover, .menuButton[aria-expanded="true"] {
-  background: var(--tint);
-}
+.reference .aside { grid-area: aside; gap: 10px; }
+.reference .weather { padding: 12px 14px; background: var(--background); }
+.reference .weatherTop > strong { font-size: 20px; }
+.reference .weatherPick { margin-top: 8px; }
+.reference .guideLink { padding: 8px 4px; }
+.reference .footer { background: var(--ink); color: var(--line); }
+.reference .footer strong { color: var(--background); }
 
-.menuButton small, .menuButton strong {
-  display: block;
-}
-
-.menuButton small {
-  color: var(--accent);
-}
-
-.menuButton strong {
-  font-size: 17px;
-}
-
-.menuButton svg {
-  flex-shrink: 0;
-  color: var(--accent);
-}
-
-.menuButton[aria-expanded="true"] svg {
-  transform: rotate(90deg);
-}
-
-.menuDetail {
-  padding: 14px 16px;
-  border-top: 1px solid var(--line);
-  color: var(--muted);
-}
-
-.menuDetail h2 {
-  margin: 12px 0 2px;
-  color: var(--ink);
-  font-size: 16px;
-}
-
-.menuDetail .writeReview {
-  margin-top: 12px;
-}
-
-.menuRating {
-  font-weight: 700;
-}
-
-.home .emptyMenu {
-  margin-top: 16px;
-  padding: 16px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  color: var(--muted);
-}
-
-@media (max-width: 640px) {
-  .topbar {
-    justify-content: flex-start;
-    padding: 12px 14px;
+@media (max-width: 760px) {
+  .reference .container,
+  .reference .campusMain { width: calc(100% - 32px); }
+  .reference .topbar > .container { grid-template-columns: 1fr; gap: 0; min-height: 0; }
+  .reference .nav { width: 100%; min-height: 39px; gap: 22px; }
+  .reference .school { display: none; }
+  .reference .campusMain {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "schedule" "menu" "aside";
+    grid-template-rows: auto;
+    padding-block: 16px 36px;
   }
-
-  .topbar > span {
-    display: none;
-  }
-
-  .search {
-    width: 100%;
-  }
-
-  .content {
-    padding: 14px;
-  }
-
-  .panel {
-    padding: 14px;
-  }
-
-  .panelHeader {
-    gap: 8px;
-  }
-
-  .panelHeader p {
-    font-size: 12px;
-  }
-
-  .panelIcon {
-    flex-basis: 36px;
-    height: 36px;
-    font-size: 18px;
-  }
+  .reference .schedule { padding-inline: 12px; }
 }
