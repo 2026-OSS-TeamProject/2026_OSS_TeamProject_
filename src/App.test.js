@@ -3,6 +3,45 @@ import { MemoryRouter } from "react-router-dom";
 import App from "./App";
 import { campusToday } from "./data/useCampusMenus";
 
+test("ranks reviewed menus from this week by average rating and review count", async () => {
+  const originalFetch = global.fetch;
+  const originalBaseUrl = process.env.REACT_APP_BASE_URL;
+  process.env.REACT_APP_BASE_URL = "https://reviews.example.test";
+  const clock = jest.spyOn(Date, "now").mockReturnValue(Date.parse("2026-12-02T12:00:00+09:00"));
+  const scroll = jest.spyOn(window, "scrollTo").mockImplementation(() => {});
+  global.fetch = jest.fn(async (url) => ({
+    ok: true,
+    json: async () => url.endsWith("/reviews") ? [
+      { product_id: "2026-11-29-haksik-0", rating: 5 },
+      { product_id: "2026-11-30-haksik-1", rating: 5 },
+      { product_id: "2026-11-30-haksik-1", rating: 5 },
+      { product_id: "2026-11-30-haksik-2", rating: 4 },
+      { product_id: "2026-12-02-haksik-1", rating: 5 },
+    ] : {
+      haksik: url.endsWith("20261130")
+        ? [{}, { menu_kor: "비빔밥" }, { menu_kor: "불고기" }]
+        : [{}, { menu_kor: "돈까스" }, { menu_kor: "미평가 메뉴" }],
+      moms: [],
+    },
+  }));
+
+  try {
+    render(<MemoryRouter initialEntries={["/campus/ranking"]}><App /></MemoryRouter>);
+    const table = await screen.findByRole("table", { name: "이번 주 인기 메뉴" });
+    const links = within(table).getAllByRole("link");
+    expect(links.map((link) => link.textContent)).toEqual(["비빔밥", "돈까스", "불고기"]);
+    expect(links[0]).toHaveAttribute("href", "/campus/menu/2026-11-30-haksik-1");
+    expect(within(links[0].closest("tr")).getByText("2개")).toBeInTheDocument();
+    expect(global.fetch).not.toHaveBeenCalledWith(expect.stringContaining("20261129"), expect.anything());
+  } finally {
+    global.fetch = originalFetch;
+    if (originalBaseUrl === undefined) delete process.env.REACT_APP_BASE_URL;
+    else process.env.REACT_APP_BASE_URL = originalBaseUrl;
+    clock.mockRestore();
+    scroll.mockRestore();
+  }
+});
+
 test.each(["/", "/campus?layout=compact", "/campus?ratings=sample"])("preserves the menu state when returning from a dish on %s", async (location) => {
   const originalFetch = global.fetch;
   const originalBaseUrl = process.env.REACT_APP_BASE_URL;
