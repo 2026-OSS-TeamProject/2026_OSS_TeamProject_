@@ -57,6 +57,10 @@ test.each(["/", "/campus?layout=compact", "/campus?ratings=sample"])("preserves 
   const scroll = jest.spyOn(window, "scrollTo").mockImplementation(() => {});
   const originalShowModal = HTMLDialogElement.prototype.showModal;
   const originalClose = HTMLDialogElement.prototype.close;
+  const originalCreateObjectURL = URL.createObjectURL;
+  const originalRevokeObjectURL = URL.revokeObjectURL;
+  URL.createObjectURL = jest.fn((file) => `blob:${file.name}`);
+  URL.revokeObjectURL = jest.fn();
   const showModal = jest.fn(function () { this.setAttribute("open", ""); });
   HTMLDialogElement.prototype.showModal = showModal;
   HTMLDialogElement.prototype.close = function () { this.removeAttribute("open"); };
@@ -128,16 +132,30 @@ test.each(["/", "/campus?layout=compact", "/campus?ratings=sample"])("preserves 
 
       fireEvent.change(create.getByLabelText("별점"), { target: { value: "4" } });
       fireEvent.change(create.getByLabelText("리뷰"), { target: { value: "면이 쫄깃했어요." } });
+      const attachment = create.getByLabelText("사진 첨부 (선택)");
+      fireEvent.change(attachment, { target: { files: [new File(["text"], "note.txt", { type: "text/plain" })] } });
+      expect(create.getByRole("status")).toHaveTextContent("5MB 이하");
+      const photo = new File(["photo"], "ramen.png", { type: "image/png" });
+      fireEvent.change(attachment, { target: { files: [photo] } });
+      expect(create.getByRole("img", { name: "리뷰 첨부 사진" })).toHaveAttribute("src", "blob:ramen.png");
       fireEvent.click(create.getByRole("button", { name: "리뷰 등록" }));
       expect(screen.getByText("내 리뷰")).toBeInTheDocument();
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      expect(screen.getByRole("img", { name: "리뷰 첨부 사진" })).toBeInTheDocument();
       fireEvent.click(screen.getByRole("link", { name: "나의 리뷰" }));
       expect(screen.getByText("면이 쫄깃했어요.")).toBeInTheDocument();
+      expect(screen.getByRole("img", { name: "리뷰 첨부 사진" })).toBeInTheDocument();
 
       fireEvent.click(screen.getByRole("link", { name: "라면 리뷰 수정" }));
       const edit = within(await screen.findByRole("dialog", { name: "리뷰 수정" }));
       expect(edit.getByLabelText("별점")).toHaveValue("4");
       expect(edit.getByLabelText("리뷰")).toHaveValue("면이 쫄깃했어요.");
+      expect(edit.getByRole("img", { name: "리뷰 첨부 사진" })).toHaveAttribute("src", "blob:ramen.png");
+      const replacement = new File(["photo"], "ramen-new.webp", { type: "image/webp" });
+      fireEvent.change(edit.getByLabelText("사진 첨부 (선택)"), { target: { files: [replacement] } });
+      expect(edit.getByRole("img", { name: "리뷰 첨부 사진" })).toHaveAttribute("src", "blob:ramen-new.webp");
+      fireEvent.click(edit.getByRole("button", { name: "사진 제거" }));
+      expect(edit.queryByRole("img", { name: "리뷰 첨부 사진" })).not.toBeInTheDocument();
       fireEvent.change(edit.getByLabelText("별점"), { target: { value: "5" } });
       fireEvent.change(edit.getByLabelText("리뷰"), { target: { value: "국물도 맛있었어요." } });
       fireEvent.click(edit.getByRole("button", { name: "변경 저장" }));
@@ -145,6 +163,8 @@ test.each(["/", "/campus?layout=compact", "/campus?ratings=sample"])("preserves 
       fireEvent.click(screen.getByRole("link", { name: "나의 리뷰" }));
       expect(screen.getByText("국물도 맛있었어요.")).toBeInTheDocument();
       expect(screen.getByText("★ 5.0")).toBeInTheDocument();
+      expect(screen.queryByRole("img", { name: "리뷰 첨부 사진" })).not.toBeInTheDocument();
+      expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:ramen.png");
 
       fireEvent.click(screen.getByRole("button", { name: "라면 리뷰 삭제" }));
       expect(screen.getByRole("group", { name: "라면 리뷰 삭제 확인" })).toBeInTheDocument();
@@ -167,6 +187,10 @@ test.each(["/", "/campus?layout=compact", "/campus?ratings=sample"])("preserves 
     else HTMLDialogElement.prototype.showModal = originalShowModal;
     if (originalClose === undefined) delete HTMLDialogElement.prototype.close;
     else HTMLDialogElement.prototype.close = originalClose;
+    if (originalCreateObjectURL === undefined) delete URL.createObjectURL;
+    else URL.createObjectURL = originalCreateObjectURL;
+    if (originalRevokeObjectURL === undefined) delete URL.revokeObjectURL;
+    else URL.revokeObjectURL = originalRevokeObjectURL;
     clock.mockRestore();
     scroll.mockRestore();
   }

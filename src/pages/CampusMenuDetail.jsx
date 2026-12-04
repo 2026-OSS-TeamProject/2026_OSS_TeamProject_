@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { Link, useLocation, useOutletContext, useParams } from "react-router-dom";
 import { LuArrowLeft } from "react-icons/lu";
 import CampusReviewForm from "../components/CampusReviewForm";
+import CampusReviewPhoto from "../components/CampusReviewPhoto";
 import { menuFacts } from "../data/campusDining";
 import { useCampusMenus, validDate } from "../data/useCampusMenus";
 import useCampusReviews, { sampleReviewsFor } from "../data/useCampusReviews";
@@ -9,6 +10,7 @@ import styles from "./CampusHome.module.css";
 
 function openReviewDialog(dialog, draft) {
   const form = dialog.querySelector("form");
+  form.reset();
   form.elements.rating.value = draft?.rating ?? "";
   form.elements.review.value = draft?.text ?? "";
   dialog.showModal();
@@ -66,11 +68,12 @@ export default function CampusMenuDetail() {
               {showSampleReviews && <p className={styles.description}>샘플 리뷰 · 화면 확인용 예시</p>}
               {reviews.length > 0 ? (
                 <ul className={styles.reviewList}>
-                  {reviews.map(({ rating, text, mine }, index) => (
+                  {reviews.map(({ rating, text, mine, photo }, index) => (
                     <li key={index}>
                       <span className={styles.menuRating} aria-label={`별점 5점 만점에 ${rating}점`}>★ {rating.toFixed(1)}</span>
                       {mine && <span className={styles.ownReview}>내 리뷰</span>}
                       {text && <p>{text}</p>}
+                      {photo && <CampusReviewPhoto photo={photo} />}
                     </li>
                   ))}
                 </ul>

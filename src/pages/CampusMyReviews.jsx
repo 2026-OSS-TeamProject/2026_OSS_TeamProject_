@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link, useLocation, useOutletContext } from "react-router-dom";
+import CampusReviewPhoto from "../components/CampusReviewPhoto";
 import styles from "./CampusHome.module.css";
 
 export default function CampusMyReviews() {
@@ -17,7 +18,7 @@ export default function CampusMyReviews() {
         {notice && <p className={styles.description} role="status">{notice}</p>}
         {reviews.length > 0 ? (
           <ul className={`${styles.reviewList} ${styles.myReviewList}`} aria-label="내가 작성한 리뷰">
-            {reviews.map(({ menu, rating, text }) => {
+            {reviews.map(({ menu, rating, text, photo }) => {
               const detail = { pathname: `/campus/menu/${menu.id}`, search };
               const date = menu.id.slice(0, 10);
               return (
@@ -28,6 +29,7 @@ export default function CampusMyReviews() {
                   </div>
                   <p className={styles.eyebrow}>{menu.cafeteria} · <time dateTime={date}>{date}</time></p>
                   <p>{text}</p>
+                  {photo && <CampusReviewPhoto photo={photo} />}
                   {confirming === menu.id ? (
                     <div className={styles.myReviewActions} role="group" aria-label={`${menu.name} 리뷰 삭제 확인`}>
                       <span>이 리뷰를 삭제할까요?</span>
