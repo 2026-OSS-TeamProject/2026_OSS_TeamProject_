@@ -1,5 +1,5 @@
-import { useEffect, useRef } from "react";
-import { Link, useLocation, useOutletContext, useParams } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
+import { Link, useLocation, useNavigationType, useOutletContext, useParams } from "react-router-dom";
 import { LuArrowLeft } from "react-icons/lu";
 import CampusReviewForm from "../components/CampusReviewForm";
 import { menuFacts } from "../data/campusDining";
@@ -17,6 +17,7 @@ function openReviewDialog(dialog, draft) {
 export default function CampusMenuDetail() {
   const { menuId } = useParams();
   const { search, state, key } = useLocation();
+  const navigationType = useNavigationType();
   const { draftReviews, saveDraft, reviewPreview: showSampleReviews } = useOutletContext();
   const date = menuId.slice(0, 10);
   const hasDate = validDate(date);
@@ -25,17 +26,19 @@ export default function CampusMenuDetail() {
   const menu = result?.items[menuIndex];
   const facts = menu ? menuFacts(menu) : "";
   const backParams = new URLSearchParams(search);
-  const reviewsByMenu = useCampusReviews(!showSampleReviews);
+  const [lastSave, setLastSave] = useState(null);
+  const { byMenu, status: reviewStatus } = useCampusReviews(!showSampleReviews && !!menu, date, lastSave?.revision);
   const draft = showSampleReviews ? draftReviews[menuId] : undefined;
-  const listedReviews = showSampleReviews ? sampleReviewsFor(menuIndex) : reviewsByMenu?.get(menuId) ?? [];
+  const savedReviews = byMenu ? byMenu.get(menuId) : lastSave?.menuId === menuId && lastSave.reviews;
+  const listedReviews = showSampleReviews ? sampleReviewsFor(menuIndex) : savedReviews || [];
   const reviews = draft ? [draft, ...listedReviews] : listedReviews;
   const dialog = useRef(null);
   const openedEntry = useRef(null);
   useEffect(() => {
-    if (!state?.writeReview || !menu || openedEntry.current === key) return;
+    if (navigationType !== "PUSH" || !state?.writeReview || !menu || openedEntry.current === key) return;
     openedEntry.current = key;
     openReviewDialog(dialog.current, draft);
-  }, [state, key, menu, draft]);
+  }, [navigationType, state, key, menu, draft]);
   if (!backParams.has("date") && hasDate) backParams.set("date", date);
   if (!backParams.has("meal") && menu?.meal) backParams.set("meal", menu.meal);
   const back = { pathname: "/campus", search: backParams.toString() };
@@ -54,13 +57,14 @@ export default function CampusMenuDetail() {
               <p className={styles.eyebrow}>{menu.cafeteria} · <time dateTime={date}>{date}</time>{menu.meal && ` · ${menu.meal}`}</p>
               <h1>{menu.name}</h1>
               {facts && <p className={styles.description}>{facts}</p>}
-              {menu.sides && <p className={styles.description}>{menu.sides}</p>}
+              {menu.components && <ul className={styles.mealComponents}>{menu.components.map((part, i) => <li key={i}>{part}</li>)}</ul>}
+              {menu.rice && <p className={styles.description}>제공되는 밥 · {menu.rice}</p>}
             </header>
             <section className={styles.detailReviews} aria-labelledby="menu-reviews">
               <div className={styles.sectionHeading}>
                 <h2 id="menu-reviews">리뷰{reviews.length > 0 && ` ${reviews.length}개`}</h2>
                 <button className={styles.writeReview} type="button" aria-haspopup="dialog" onClick={() => openReviewDialog(dialog.current, draft)}>
-                  {draft ? "리뷰 수정" : reviews.length === 0 && (reviewsByMenu || showSampleReviews) ? "첫 리뷰 남기기" : "리뷰 작성"}
+                  {draft ? "리뷰 수정" : reviews.length === 0 && (byMenu || showSampleReviews) ? "첫 리뷰 남기기" : "리뷰 작성"}
                 </button>
               </div>
               {showSampleReviews && <p className={styles.description}>샘플 리뷰 · 화면 확인용 예시</p>}
@@ -74,14 +78,16 @@ export default function CampusMenuDetail() {
                     </li>
                   ))}
                 </ul>
-              ) : <p className={styles.empty}>{reviewsByMenu || showSampleReviews ? "아직 작성된 리뷰가 없어요." : "리뷰 정보를 확인할 수 없어요."}</p>}
+              ) : <p className={styles.empty}>{byMenu || showSampleReviews ? "아직 작성된 리뷰가 없어요." : reviewStatus === "error" ? "리뷰 정보를 확인할 수 없어요." : "리뷰를 불러오는 중이에요."}</p>}
             </section>
             <CampusReviewForm
               key={menu.id}
               dialogRef={dialog}
               menu={menu}
               draft={draft}
-              onSave={showSampleReviews ? (review) => saveDraft(menu, review) : undefined}
+              preview={showSampleReviews}
+              onSave={showSampleReviews ? (review) => saveDraft(menu, review) : (review) =>
+                setLastSave(previous => ({ menuId, reviews: [review, ...reviews], revision: (previous?.revision ?? 0) + 1 }))}
             />
           </>
         ) : <p className={styles.empty} role="status">{status}</p>}

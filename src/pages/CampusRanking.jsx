@@ -7,7 +7,7 @@ export default function CampusRanking() {
       <div className={styles.container}>
         <h1>리뷰 랭킹</h1>
         <div className={styles.rankingEmpty}>
-          <p>아직 등록된 리뷰가 없어요.</p>
+          <p>리뷰 랭킹 집계는 준비 중이에요.</p>
           <Link className={styles.secondaryButton} to="/campus">식단 보기</Link>
         </div>
       </div>

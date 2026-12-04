@@ -44,7 +44,7 @@ test.each(["/", "/campus?layout=compact", "/campus?ratings=sample"])("preserves 
 
     fireEvent.change(screen.getByRole("searchbox", { name: "메뉴 검색" }), { target: { value: "콩나물국" } });
     const dish = await screen.findByRole("link", { name: /미트볼/ });
-    const ratingText = hasSampleRatings ? "★ 4.6" : hasReviews ? "★ 4.5" : "리뷰 보기";
+    const ratingText = hasSampleRatings ? "★ 4.6" : hasReviews ? "★ 4.5" : "리뷰 조회 불가";
     expect(await within(dish).findByText(ratingText)).toBeInTheDocument();
     expect(within(dish).getByText("450 kcal")).toBeInTheDocument();
     expect(within(dish).queryByText(/4,200원/)).not.toBeInTheDocument();
@@ -54,7 +54,9 @@ test.each(["/", "/campus?layout=compact", "/campus?ratings=sample"])("preserves 
     }
     expect(Boolean(screen.queryByText("샘플 별점 · 화면 확인용 예시"))).toBe(hasSampleRatings);
     fireEvent.click(dish);
-    expect(await screen.findByRole("heading", { name: "미트볼" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: `${meal} 식단` })).toBeInTheDocument();
+    expect(screen.getByText("미트볼")).toBeInTheDocument();
+    expect(screen.getByText("콩나물국")).toBeInTheDocument();
     expect(screen.getByText("4,200원 · 450 kcal")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "리뷰 작성" })).toBeInTheDocument();
     if (hasSampleRatings || hasReviews) {
@@ -63,7 +65,7 @@ test.each(["/", "/campus?layout=compact", "/campus?ratings=sample"])("preserves 
       expect(within(reviews).getAllByRole("listitem")).toHaveLength(count);
       expect(within(reviews).getByText(hasSampleRatings ? "따뜻할 때 먹으니 맛있었어요." : "맛있게 먹었어요.")).toBeInTheDocument();
     } else {
-      expect(screen.getByText("리뷰 정보를 확인할 수 없어요.")).toBeInTheDocument();
+      expect(await screen.findByText("리뷰 정보를 확인할 수 없어요.")).toBeInTheDocument();
     }
 
     const backLink = screen.getByRole("link", { name: "식단으로 돌아가기" });
@@ -82,7 +84,9 @@ test.each(["/", "/campus?layout=compact", "/campus?ratings=sample"])("preserves 
       fireEvent.click(screen.getByRole("button", { name: /H:plate/ }));
       expect(within(cards).queryByRole("heading", { name: "든든한동" })).not.toBeInTheDocument();
       expect(within(cards).getByRole("heading", { name: "H:plate" })).toBeInTheDocument();
-      fireEvent.click(screen.getByRole("link", { name: /라면.*첫 리뷰 남기기/ }));
+      const firstReview = screen.getByRole("link", { name: /라면.*첫 리뷰 남기기/ });
+      expect(within(firstReview).getByText("리뷰 0개")).toBeInTheDocument();
+      fireEvent.click(firstReview);
       expect(await screen.findByRole("heading", { name: "라면" })).toBeInTheDocument();
       const create = within(await screen.findByRole("dialog", { name: "리뷰 작성" }));
       expect(showModal).toHaveBeenCalledTimes(1);
@@ -129,6 +133,28 @@ test.each(["/", "/campus?layout=compact", "/campus?ratings=sample"])("preserves 
     if (originalClose === undefined) delete HTMLDialogElement.prototype.close;
     else HTMLDialogElement.prototype.close = originalClose;
     clock.mockRestore();
+    scroll.mockRestore();
+  }
+});
+
+test("refreshing a first-review link displays the saved review with the editor closed", async () => {
+  const date = "2026-12-04";
+  const menuId = date + "-haksik-1";
+  const originalFetch = global.fetch;
+  const scroll = jest.spyOn(window, "scrollTo").mockImplementation(() => {});
+  global.fetch = jest.fn(async (url) => ({
+    ok: true,
+    json: async () => url.startsWith("/api/menus?")
+      ? { items: [{ id: menuId, menuKey: menuId, cafeteria: "든든한동", name: "점심 식단", meal: "점심" }] }
+      : [{ product_id: menuId, rating: 4, review_text: "저장된 첫 리뷰" }],
+  }));
+  try {
+    const entry = { pathname: "/campus/menu/" + menuId, search: "?date=" + date, state: { writeReview: true } };
+    render(<MemoryRouter initialEntries={[entry]}><App /></MemoryRouter>);
+    expect(await screen.findByText("저장된 첫 리뷰")).toBeVisible();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  } finally {
+    global.fetch = originalFetch;
     scroll.mockRestore();
   }
 });

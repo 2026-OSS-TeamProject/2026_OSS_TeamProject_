@@ -104,7 +104,7 @@
 .menuRow:hover { background: var(--surface); }
 .menuGroup li:last-child .menuRow { border-radius: 0 0 7px 7px; }
 .site .menuRow:focus-visible { outline-offset: -3px; }
-.menuCardBody strong { display: block; font-size: 15px; font-weight: 400; overflow-wrap: anywhere; }
+.menuCardBody strong { display: block; font-size: 16px; font-weight: 700; overflow-wrap: anywhere; }
 .menuCardBody small { display: block; margin-top: 3px; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
 .menuMeta {
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
@@ -113,15 +113,60 @@
 .menuMeta svg { flex: none; color: var(--muted); font-size: 17px; }
 .menuReviewSummary { display: flex; align-items: baseline; gap: 8px; color: var(--muted); }
 .menuScore { color: #AA4619; font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.menuScore[data-empty] { color: inherit; }
 .menuRating { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 .aside { display: flex; flex-direction: column; align-self: start; gap: 14px; }
-.weather { padding: 19px 18px 16px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); }
-.weatherTop { display: flex; align-items: center; gap: 8px; }
-.weatherTop svg { flex: none; font-size: 19px; }
-.weatherTop h2 { flex: 1; }
-.weatherTop > strong { font-size: 24px; font-weight: 500; line-height: 1.2; }
-.weatherCondition { color: var(--muted); font-size: 13px; margin: 0 0 0 27px; }
+.weather { padding: 19px 18px 16px; border: 1px solid var(--line); border-radius: 9px; background: var(--weather-tint, var(--surface)); }
+.weather[data-temperature="cool"] { --weather-tint: #f0f6fa; }
+.weather[data-temperature="warm"] { --weather-tint: #fff3eb; }
+.weatherTop { display: grid; grid-template-columns: minmax(0, 1fr) minmax(75px, 46%); gap: 8px; align-items: center; }
+.weatherReading { display: grid; grid-template-columns: auto 1fr; align-items: baseline; gap: 2px 6px; }
+.weatherReading h2 { grid-column: 1 / -1; font-size: 15px; }
+.weatherReading strong { font-size: 30px; font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.weatherReading > span { font-size: 13px; }
+.weatherScene { position: relative; height: 72px; overflow: hidden; isolation: isolate; color: var(--muted); }
+.weather[data-sky="맑음"] .weatherScene { color: #a94a19; }
+.sun { position: absolute; top: 14px; right: 19%; width: 29px; height: 29px; background: currentColor; border-radius: 50%; }
+.sun::before {
+  content: ""; position: absolute; inset: -10px; border-radius: 50%;
+  background: repeating-conic-gradient(from -2deg, currentColor 0deg 4deg, transparent 4deg 45deg);
+  mask: radial-gradient(circle, transparent 56%, #000 59% 68%, transparent 70%);
+}
+.weather[data-night="true"] .sun { background: transparent; box-shadow: inset -8px -3px currentColor; }
+.weather[data-night="true"] .sun::before { content: none; }
+.cloud { display: none; position: absolute; top: 33px; right: 26%; width: 42px; height: 13px; border-radius: 12px; background: currentColor; }
+.cloud::before, .cloud::after {
+  content: ""; position: absolute; bottom: 3px; left: 5px; width: 19px; height: 19px; border-radius: 50%; background: inherit;
+}
+.cloud::after { left: 15px; width: 24px; height: 24px; }
+.weather:not([data-sky="맑음"]) .cloud { display: block; }
+.weather:is([data-sky="눈"], [data-sky="비"], [data-sky="안개"], [data-sky="뇌우"]) .sun { display: none; }
+.precipitation { display: none; position: absolute; top: 47px; right: 44%; width: 2px; height: 7px; border-radius: 3px; background: currentColor; box-shadow: -10px 2px, 11px 1px; }
+.weather:is([data-sky="비"], [data-sky="뇌우"], [data-sky="눈"], [data-sky="안개"]) .precipitation { display: block; }
+.weather[data-sky="눈"] .precipitation { width: 4px; height: 4px; border-radius: 50%; }
+.weather[data-sky="안개"] .precipitation { right: 27%; width: 43px; height: 2px; box-shadow: -12px 5px, 3px 10px; }
+.hills, .hills::after {
+  position: absolute; bottom: -17px; left: -10%; width: 86%; height: 30px; content: "";
+  border-top: 2px solid currentColor; border-radius: 65% 70% 0 0; transform: rotate(6deg);
+}
+.hills { opacity: .45; }
+.hills::after { left: 66%; bottom: -1px; width: 100%; height: 34px; transform: rotate(-16deg); }
+@media (prefers-reduced-motion: no-preference) {
+  .weatherScene[data-moving] .sun { animation: rise 3.6s cubic-bezier(.2,.7,.2,1) both; }
+  .weatherScene[data-moving] .sun::before { animation: turnRays 4.6s ease-out both; }
+  .weatherScene[data-moving] .cloud { animation: drift 4.6s ease-in-out; }
+  .weather:is([data-sky="비"], [data-sky="뇌우"]) [data-moving] .precipitation { animation: fallingRain .9s ease-in 5; }
+  .weather[data-sky="눈"] [data-moving] .precipitation { animation: fallingSnow 1.5s ease-in-out 3; }
+  .weather[data-sky="안개"] [data-moving] .precipitation { animation: drift 4.6s ease-in-out reverse; }
+}
+@keyframes rise { from { transform: translate(-18px, 20px) scale(.8); } to { transform: none; } }
+@keyframes turnRays { from { transform: rotate(-65deg); } to { transform: none; } }
+@keyframes drift { 0% { transform: translateX(-12px); } 60% { transform: translateX(7px); } 100% { transform: none; } }
+@keyframes fallingRain { from { transform: translate(2px, -1px) rotate(14deg); } to { transform: translate(-2px, 11px) rotate(14deg); opacity: .25; } }
+@keyframes fallingSnow { 0% { transform: translate(-3px, 0); } 55% { transform: translate(3px, 6px); } 100% { transform: translate(-1px, 12px); opacity: .35; } }
+.mealParts { display: block; margin-top: 3px; color: var(--ink); font-weight: 600; line-height: 1.6; }
+.mealComponents { display: flex; flex-wrap: wrap; gap: 5px 16px; margin: 12px 0 0; padding: 0; list-style: none; font-weight: 600; }
 .weatherPick {
   display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 13px;
   padding: 9px 11px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface);
@@ -288,8 +333,7 @@
 .reference .sectionHeading { min-height: 40px; }
 
 .reference .aside { grid-area: aside; gap: 10px; }
-.reference .weather { padding: 12px 14px; background: var(--background); }
-.reference .weatherTop > strong { font-size: 20px; }
+.reference .weather { padding: 12px 14px; background: var(--weather-tint, var(--background)); }
 .reference .weatherPick { margin-top: 8px; }
 .reference .guideLink { padding: 8px 4px; }
 .reference .footer { background: var(--ink); color: var(--line); }
