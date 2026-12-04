@@ -20,7 +20,7 @@ export function sampleReviewsFor(index) {
 }
 
 export default function useCampusReviews(enabled) {
-  const [reviewsByMenu, setReviewsByMenu] = useState(null);
+  const [reviewsByMenu, setReviewsByMenu] = useState(undefined);
   const baseUrl = process.env.REACT_APP_BASE_URL?.replace(/\/+$/, "");
 
   useEffect(() => {
@@ -29,9 +29,10 @@ export default function useCampusReviews(enabled) {
 
     async function loadReviews() {
       const response = await fetch(`${baseUrl}/reviews`, { signal: controller.signal });
-      if (!response.ok) return;
+      if (!response.ok) throw new Error("리뷰 조회 실패");
       const reviews = await response.json();
-      if (!Array.isArray(reviews) || controller.signal.aborted) return;
+      if (controller.signal.aborted) return;
+      if (!Array.isArray(reviews)) throw new Error("리뷰 응답 형식 오류");
 
       const byMenu = new Map();
       for (const { product_id: menuId, rating, review_text: text } of reviews.filter(Boolean)) {
@@ -48,5 +49,5 @@ export default function useCampusReviews(enabled) {
     return () => controller.abort();
   }, [baseUrl, enabled]);
 
-  return reviewsByMenu;
+  return enabled && baseUrl ? reviewsByMenu : null;
 }
