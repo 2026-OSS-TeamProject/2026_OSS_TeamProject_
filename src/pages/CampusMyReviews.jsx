@@ -55,7 +55,7 @@ export default function CampusMyReviews() {
           </ul>
         ) : (
           <div className={styles.rankingEmpty}>
-            <p>{reviewPreview ? "아직 작성한 리뷰가 없어요." : "작성한 리뷰가 여기에 표시돼요."}</p>
+            <p>{reviewPreview ? "아직 작성한 리뷰가 없어요." : "작성한 리뷰는 해당 메뉴의 상세 화면에서 볼 수 있어요."}</p>
             <Link className={styles.secondaryButton} to={{ pathname: "/campus", search }}>식단 보기</Link>
           </div>
         )}

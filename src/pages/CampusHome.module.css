@@ -310,3 +310,7 @@
   }
   .reference .schedule { padding-inline: 12px; }
 }
+
+.menuScore[data-empty] { color: inherit; }
+.mealParts { display: block; margin-top: 3px; color: var(--ink); font-weight: 600; line-height: 1.6; }
+.mealComponents { display: flex; flex-wrap: wrap; gap: 5px 16px; margin: 12px 0 0; padding: 0; list-style: none; font-weight: 600; }

@@ -1,11 +1,13 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import CampusReviewPhoto from "./CampusReviewPhoto";
 import styles from "../pages/CampusHome.module.css";
 
 const photoTypes = ["image/jpeg", "image/png", "image/webp"];
 
-export default function CampusReviewForm({ dialogRef, menu, draft, onSave }) {
+export default function CampusReviewForm({ dialogRef, menu, draft, preview, onSave }) {
   const [message, setMessage] = useState("");
+  const [saving, setSaving] = useState(false);
+  const pending = useRef(null);
   const [photoChange, setPhotoChange] = useState(undefined);
   const photo = photoChange === undefined ? draft?.photo : photoChange;
 
@@ -25,12 +27,9 @@ export default function CampusReviewForm({ dialogRef, menu, draft, onSave }) {
     setPhotoChange(undefined);
   }
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
-    if (!onSave) {
-      setMessage("리뷰 저장 기능을 준비 중이에요.");
-      return;
-    }
+    if (saving) return;
     const fields = new FormData(event.currentTarget);
     const rating = Number(fields.get("rating"));
     const text = String(fields.get("review") ?? "").trim();
@@ -38,8 +37,28 @@ export default function CampusReviewForm({ dialogRef, menu, draft, onSave }) {
       setMessage("별점과 리뷰 내용을 확인해 주세요.");
       return;
     }
-    onSave({ rating, text, photo });
-    dialogRef.current.close();
+    if (preview) {
+      onSave({ rating, text, photo });
+      dialogRef.current.close();
+      return;
+    }
+    setSaving(true);
+    try {
+      if (pending.current?.text !== text || pending.current?.rating !== rating) {
+        pending.current = { requestId: crypto.randomUUID(), rating, text };
+      }
+      const response = await fetch("/api/reviews", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...pending.current, date: menu.id.slice(0, 10), menuId: menu.id, menuKey: menu.menuKey }),
+      });
+      const result = await response.json();
+      if (!response.ok || !result.saved) throw new Error(result.error || "리뷰를 저장하지 못했어요.");
+      pending.current = null;
+      onSave({ rating, text });
+      dialogRef.current?.close();
+    } catch (error) {
+      setMessage(error.message?.includes("요.") ? error.message : "리뷰를 저장하지 못했어요. 다시 시도해 주세요.");
+    } finally { setSaving(false); }
   }
 
   return (
@@ -72,7 +91,7 @@ export default function CampusReviewForm({ dialogRef, menu, draft, onSave }) {
           리뷰
           <textarea name="review" rows={4} maxLength={500} placeholder="소감을 남겨 주세요" required />
         </label>
-        {onSave && (
+        {preview && (
           <>
             <label>
               사진 첨부 (선택)
@@ -93,7 +112,7 @@ export default function CampusReviewForm({ dialogRef, menu, draft, onSave }) {
         {message && <p className={styles.reviewNotice} role="status">{message}</p>}
         <div className={styles.reviewButtons}>
           <button type="button" onClick={() => dialogRef.current.close()}>취소</button>
-          <button type="submit" className={styles.writeReview}>{draft ? "변경 저장" : "리뷰 등록"}</button>
+          <button type="submit" disabled={saving} className={styles.writeReview}>{saving ? "저장 중…" : draft ? "변경 저장" : "리뷰 등록"}</button>
         </div>
       </form>
     </dialog>
