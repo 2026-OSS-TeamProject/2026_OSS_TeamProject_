@@ -1,4 +1,4 @@
-import { meals, studentCafeterias } from "./campusMenuFormat";
+import { meals, studentCafeterias } from "./campusMenus";
 export { meals, studentCafeterias };
 
 export const diningGuide = "https://www.handong.edu/kor/camplife/life/amenity/cafeteria/";
