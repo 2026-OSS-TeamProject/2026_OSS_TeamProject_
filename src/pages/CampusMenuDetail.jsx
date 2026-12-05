@@ -72,12 +72,12 @@ export default function CampusMenuDetail() {
               {showSampleReviews && <p className={styles.description}>샘플 리뷰 · 화면 확인용 예시</p>}
               {reviews.length > 0 ? (
                 <ul className={styles.reviewList}>
-                  {reviews.map(({ rating, text, mine, photo }, index) => (
+                  {reviews.map(({ rating, text, mine, photo, photoId }, index) => (
                     <li key={index}>
                       <span className={styles.menuRating} aria-label={`별점 5점 만점에 ${rating}점`}>★ {rating.toFixed(1)}</span>
                       {mine && <span className={styles.ownReview}>내 리뷰</span>}
                       {text && <p>{text}</p>}
-                      {photo && <CampusReviewPhoto photo={photo} />}
+                      {(photo || photoId) && <CampusReviewPhoto photo={photo} photoId={photoId} />}
                     </li>
                   ))}
                 </ul>

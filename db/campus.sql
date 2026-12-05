@@ -29,6 +29,9 @@ CREATE TABLE IF NOT EXISTS campus.review (
   review_text text NOT NULL CHECK (length(btrim(review_text)) BETWEEN 1 AND 500),
   created_at timestamptz NOT NULL DEFAULT now()
 );
+ALTER TABLE campus.review
+  ADD COLUMN IF NOT EXISTS photo_bytes bytea,
+  ADD COLUMN IF NOT EXISTS photo_type text;
 CREATE INDEX IF NOT EXISTS review_menu_time_idx ON campus.review(menu_key, created_at DESC);
 CREATE INDEX IF NOT EXISTS review_created_at_idx ON campus.review(created_at);
 COMMIT;
