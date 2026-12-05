@@ -1,0 +1,4 @@
+{
+  "rewrites": [{ "source": "/campus/:path*", "destination": "/index.html" }],
+  "crons": [{ "path": "/api/sync-menus", "schedule": "0 21 * * 0" }]
+}

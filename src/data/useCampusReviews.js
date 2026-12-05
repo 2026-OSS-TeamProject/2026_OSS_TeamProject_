@@ -19,20 +19,30 @@ export function sampleReviewsFor(index) {
   }));
 }
 
-export default function useCampusReviews(enabled) {
-  const [reviewsByMenu, setReviewsByMenu] = useState(undefined);
+export default function useCampusReviews(enabled, date, revision = 0) {
+  const [result, setResult] = useState(null);
   const baseUrl = process.env.REACT_APP_BASE_URL?.replace(/\/+$/, "");
 
   useEffect(() => {
-    if (!enabled || !baseUrl) return;
+    if (!enabled || !date) return;
     const controller = new AbortController();
 
     async function loadReviews() {
-      const response = await fetch(`${baseUrl}/reviews`, { signal: controller.signal });
-      if (!response.ok) throw new Error("리뷰 조회 실패");
-      const reviews = await response.json();
+      const options = { signal: controller.signal };
+      async function read(url) {
+        const response = await fetch(url, options);
+        if (!response.ok) throw new Error("리뷰 조회 실패");
+        const rows = await response.json();
+        if (!Array.isArray(rows)) throw new Error("리뷰 형식 오류");
+        return rows;
+      }
+      let reviews;
+      try { reviews = await read(`/api/reviews?date=${date}`); }
+      catch (error) {
+        if (!baseUrl || controller.signal.aborted) throw error;
+        reviews = await read(`${baseUrl}/reviews`);
+      }
       if (controller.signal.aborted) return;
-      if (!Array.isArray(reviews)) throw new Error("리뷰 응답 형식 오류");
 
       const byMenu = new Map();
       for (const { product_id: menuId, rating, review_text: text } of reviews.filter(Boolean)) {
@@ -40,14 +50,15 @@ export default function useCampusReviews(enabled) {
         if (!byMenu.has(menuId)) byMenu.set(menuId, []);
         byMenu.get(menuId).push({ rating, text: typeof text === "string" ? text.trim() : "" });
       }
-      setReviewsByMenu(byMenu);
+      setResult({ date, revision, byMenu, status: "ready" });
     }
 
     loadReviews().catch(() => {
-      if (!controller.signal.aborted) setReviewsByMenu(null);
+      if (!controller.signal.aborted) setResult({ date, revision, byMenu: null, status: "error" });
     });
     return () => controller.abort();
-  }, [baseUrl, enabled]);
+  }, [baseUrl, enabled, date, revision]);
 
-  return enabled && baseUrl ? reviewsByMenu : null;
+  return enabled && result && result.date === date && result.revision === revision
+    ? result : { byMenu: null, status: "loading" };
 }

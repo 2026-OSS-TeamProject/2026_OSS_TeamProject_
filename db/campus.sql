@@ -1,0 +1,34 @@
+BEGIN;
+CREATE SCHEMA IF NOT EXISTS campus;
+REVOKE ALL ON SCHEMA campus FROM PUBLIC;
+
+CREATE TABLE IF NOT EXISTS campus.menu (
+  menu_key text PRIMARY KEY,
+  cafeteria text NOT NULL,
+  name text NOT NULL,
+  kind text NOT NULL CHECK (kind IN ('tray', 'single', 'set'))
+);
+CREATE TABLE IF NOT EXISTS campus.menu_day (
+  day date PRIMARY KEY,
+  fetched_at timestamptz NOT NULL,
+  fingerprint text NOT NULL
+);
+CREATE TABLE IF NOT EXISTS campus.offering (
+  day date NOT NULL REFERENCES campus.menu_day(day),
+  display_id text NOT NULL,
+  menu_key text NOT NULL REFERENCES campus.menu(menu_key),
+  position integer NOT NULL,
+  details jsonb NOT NULL,
+  PRIMARY KEY (day, display_id)
+);
+CREATE INDEX IF NOT EXISTS offering_menu_idx ON campus.offering(menu_key);
+CREATE TABLE IF NOT EXISTS campus.review (
+  request_id uuid PRIMARY KEY,
+  menu_key text NOT NULL REFERENCES campus.menu(menu_key),
+  rating smallint NOT NULL CHECK (rating BETWEEN 1 AND 5),
+  review_text text NOT NULL CHECK (length(btrim(review_text)) BETWEEN 1 AND 500),
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS review_menu_time_idx ON campus.review(menu_key, created_at DESC);
+CREATE INDEX IF NOT EXISTS review_created_at_idx ON campus.review(created_at);
+COMMIT;

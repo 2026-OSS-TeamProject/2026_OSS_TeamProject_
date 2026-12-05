@@ -18,7 +18,7 @@ export default function CampusLayout() {
   const [draftReviews, setDraftReviews] = useState({});
 
   function saveDraft(menu, review) {
-    setDraftReviews((current) => ({ ...current, [menu.id]: { ...review, menu, mine: true } }));
+    setDraftReviews((current) => ({ ...current, [menu.id]: { ...review, menu, mine: true, createdAt: current[menu.id]?.createdAt || new Date(Date.now()).toISOString() } }));
   }
 
   function deleteDraft(menuId) {

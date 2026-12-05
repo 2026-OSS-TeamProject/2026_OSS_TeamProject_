@@ -38,7 +38,7 @@ export default function CampusHome() {
   const cafeteria = params.get("cafeteria") || "";
   const query = params.get("q") || "";
   const result = useCampusMenus(selectedDate);
-  const reviewsByMenu = useCampusReviews(!showSampleRatings);
+  const { byMenu: reviewsByMenu, status: reviewStatus } = useCampusReviews(!showSampleRatings && !!result?.items && !result.error, selectedDate);
   const sampleReviews = showSampleRatings
     ? new Map(result?.items.map((menu, index) => {
       const draft = draftReviews[menu.id];
@@ -57,7 +57,7 @@ export default function CampusHome() {
     name,
     menus: mealMenus.filter((menu) =>
       menu.cafeteria === name &&
-      `${menu.name} ${menu.sides || ""}`.toLowerCase().includes(query.trim().toLowerCase())
+      [menu.name, ...(menu.components || [])].join(" ").toLowerCase().includes(query.trim().toLowerCase())
     ),
   })).filter(({ name, menus }) => (!cafeteria || name === cafeteria) && menus.length);
   const search = `?${new URLSearchParams({ ...Object.fromEntries(params), date: selectedDate, meal })}`;
@@ -155,6 +155,7 @@ export default function CampusHome() {
                     <div className={styles.cafeteriaHeading}>
                       <h3>{name}</h3>
                       {hours && <span>{hours}</span>}
+                      {menus[0].rice && <span>제공되는 밥 · {menus[0].rice}</span>}
                     </div>
                     <ul>
                       {menus.map((menu) => {
@@ -167,18 +168,19 @@ export default function CampusHome() {
                               <span className={styles.menuCardBody}>
                                 <strong>{menu.name}</strong>
                                 {menu.kcal && <small>{menu.kcal} kcal</small>}
-                                {menu.sides && <small>{menu.sides}</small>}
+                                {menu.components && <span className={styles.mealParts}>{menu.components.join(" · ")}</span>}
                               </span>
                               <span className={styles.menuMeta}>
-                                {average ? (
+                                {average || firstReview ? (
                                   <span className={styles.menuReviewSummary}>
-                                    <span className={styles.menuScore}>
-                                      <span className="sr-only">{showSampleRatings ? "샘플 별점" : "평균 별점"} 5점 만점에 {average}점</span>
-                                      <span aria-hidden="true">★ {average}</span>
+                                    <span className={styles.menuScore} data-empty={firstReview || undefined}>
+                                      <span className="sr-only">{firstReview ? "아직 별점 없음" : `${showSampleRatings ? "샘플 별점" : "평균 별점"} 5점 만점에 ${average}점`}</span>
+                                      <span aria-hidden="true">{firstReview ? "☆ —" : `★ ${average}`}</span>
                                     </span>
-                                    <span>리뷰 {reviews.length}개</span>
+                                    <span>리뷰 {reviews?.length ?? 0}개</span>
+                                    {firstReview && <span className="sr-only">첫 리뷰 남기기</span>}
                                   </span>
-                                ) : <span>{firstReview ? "첫 리뷰 남기기" : "리뷰 보기"}</span>}
+                                ) : <span>{reviewStatus === "error" ? "리뷰 조회 불가" : "리뷰 불러오는 중"}</span>}
                                 <LuChevronRight aria-hidden="true" />
                               </span>
                             </Link>

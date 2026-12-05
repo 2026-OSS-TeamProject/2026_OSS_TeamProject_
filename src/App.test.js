@@ -5,38 +5,28 @@ import { campusToday } from "./data/useCampusMenus";
 
 test("ranks reviewed menus from this week by average rating and review count", async () => {
   const originalFetch = global.fetch;
-  const originalBaseUrl = process.env.REACT_APP_BASE_URL;
-  process.env.REACT_APP_BASE_URL = "https://reviews.example.test";
   const clock = jest.spyOn(Date, "now").mockReturnValue(Date.parse("2026-12-02T12:00:00+09:00"));
   const scroll = jest.spyOn(window, "scrollTo").mockImplementation(() => {});
-  global.fetch = jest.fn(async (url) => ({
+  global.fetch = jest.fn(async () => ({
     ok: true,
-    json: async () => url.endsWith("/reviews") ? [
-      { product_id: "2026-11-29-haksik-0", rating: 5 },
-      { product_id: "2026-11-30-haksik-1", rating: 5 },
-      { product_id: "2026-11-30-haksik-1", rating: 5 },
-      { product_id: "2026-11-30-haksik-2", rating: 4 },
-      { product_id: "2026-12-02-haksik-1", rating: 5 },
-    ] : {
-      haksik: url.endsWith("20261130")
-        ? [{}, { menu_kor: "비빔밥" }, { menu_kor: "불고기" }]
-        : [{}, { menu_kor: "돈까스" }, { menu_kor: "미평가 메뉴" }],
-      moms: [],
-    },
+    json: async () => [
+      { menuKey: "b", id: "2026-11-29-haksik-1", cafeteria: "한스델리", name: "비빔밥", average: 5, count: 2 },
+      { menuKey: "d", id: "2026-12-02-haksik-1", cafeteria: "한스델리", name: "돈까스", average: 5, count: 1 },
+      { menuKey: "f", id: null, cafeteria: "한스델리", name: "불고기", average: 4, count: 1 },
+    ],
   }));
 
   try {
     render(<MemoryRouter initialEntries={["/campus/ranking"]}><App /></MemoryRouter>);
     const table = await screen.findByRole("table", { name: "이번 주 인기 메뉴" });
     const links = within(table).getAllByRole("link");
-    expect(links.map((link) => link.textContent)).toEqual(["비빔밥", "돈까스", "불고기"]);
-    expect(links[0]).toHaveAttribute("href", "/campus/menu/2026-11-30-haksik-1");
+    expect(links.map((link) => link.textContent)).toEqual(["비빔밥", "돈까스"]);
+    expect(links[0]).toHaveAttribute("href", "/campus/menu/2026-11-29-haksik-1");
     expect(within(links[0].closest("tr")).getByText("2개")).toBeInTheDocument();
-    expect(global.fetch).not.toHaveBeenCalledWith(expect.stringContaining("20261129"), expect.anything());
+    expect(within(table).getByText("불고기")).toBeInTheDocument();
+    expect(global.fetch).toHaveBeenCalledWith("/api/ranking?week=2026-11-30", expect.anything());
   } finally {
     global.fetch = originalFetch;
-    if (originalBaseUrl === undefined) delete process.env.REACT_APP_BASE_URL;
-    else process.env.REACT_APP_BASE_URL = originalBaseUrl;
     clock.mockRestore();
     scroll.mockRestore();
   }
@@ -87,7 +77,7 @@ test.each(["/", "/campus?layout=compact", "/campus?ratings=sample"])("preserves 
 
     fireEvent.change(screen.getByRole("searchbox", { name: "메뉴 검색" }), { target: { value: "콩나물국" } });
     const dish = await screen.findByRole("link", { name: /미트볼/ });
-    const ratingText = hasSampleRatings ? "★ 4.6" : hasReviews ? "★ 4.5" : "리뷰 보기";
+    const ratingText = hasSampleRatings ? "★ 4.6" : hasReviews ? "★ 4.5" : "리뷰 조회 불가";
     expect(await within(dish).findByText(ratingText)).toBeInTheDocument();
     expect(within(dish).getByText("450 kcal")).toBeInTheDocument();
     expect(within(dish).queryByText(/4,200원/)).not.toBeInTheDocument();
@@ -97,7 +87,9 @@ test.each(["/", "/campus?layout=compact", "/campus?ratings=sample"])("preserves 
     }
     expect(Boolean(screen.queryByText("샘플 별점 · 화면 확인용 예시"))).toBe(hasSampleRatings);
     fireEvent.click(dish);
-    expect(await screen.findByRole("heading", { name: "미트볼" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: `${meal} 식단` })).toBeInTheDocument();
+    expect(screen.getByText("미트볼")).toBeInTheDocument();
+    expect(screen.getByText("콩나물국")).toBeInTheDocument();
     expect(screen.getByText("4,200원 · 450 kcal")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "리뷰 작성" })).toBeInTheDocument();
     if (hasSampleRatings || hasReviews) {
@@ -106,7 +98,7 @@ test.each(["/", "/campus?layout=compact", "/campus?ratings=sample"])("preserves 
       expect(within(reviews).getAllByRole("listitem")).toHaveLength(count);
       expect(within(reviews).getByText(hasSampleRatings ? "따뜻할 때 먹으니 맛있었어요." : "맛있게 먹었어요.")).toBeInTheDocument();
     } else {
-      expect(screen.getByText("리뷰 정보를 확인할 수 없어요.")).toBeInTheDocument();
+      expect(await screen.findByText("리뷰 정보를 확인할 수 없어요.")).toBeInTheDocument();
     }
 
     const backLink = screen.getByRole("link", { name: "식단으로 돌아가기" });
@@ -125,7 +117,9 @@ test.each(["/", "/campus?layout=compact", "/campus?ratings=sample"])("preserves 
       fireEvent.click(screen.getByRole("button", { name: /H:plate/ }));
       expect(within(cards).queryByRole("heading", { name: "든든한동" })).not.toBeInTheDocument();
       expect(within(cards).getByRole("heading", { name: "H:plate" })).toBeInTheDocument();
-      fireEvent.click(screen.getByRole("link", { name: /라면.*첫 리뷰 남기기/ }));
+      const firstReview = screen.getByRole("link", { name: /라면.*첫 리뷰 남기기/ });
+      expect(within(firstReview).getByText("리뷰 0개")).toBeInTheDocument();
+      fireEvent.click(firstReview);
       expect(await screen.findByRole("heading", { name: "라면" })).toBeInTheDocument();
       const create = within(await screen.findByRole("dialog", { name: "리뷰 작성" }));
       expect(showModal).toHaveBeenCalledTimes(1);
@@ -192,6 +186,54 @@ test.each(["/", "/campus?layout=compact", "/campus?ratings=sample"])("preserves 
     if (originalRevokeObjectURL === undefined) delete URL.revokeObjectURL;
     else URL.revokeObjectURL = originalRevokeObjectURL;
     clock.mockRestore();
+    scroll.mockRestore();
+  }
+});
+
+test("saves a first review, displays it immediately and keeps the editor closed on refresh", async () => {
+  const date = "2026-12-04";
+  const menuId = date + "-haksik-1";
+  const originalFetch = global.fetch;
+  const originalCrypto = Object.getOwnPropertyDescriptor(window, "crypto");
+  const originalShow = HTMLDialogElement.prototype.showModal;
+  const originalClose = HTMLDialogElement.prototype.close;
+  const scroll = jest.spyOn(window, "scrollTo").mockImplementation(() => {});
+  Object.defineProperty(window, "crypto", { configurable: true, value: { randomUUID: () => "c73e1035-db4b-4099-a5ec-7e0a6343bb09" } });
+  HTMLDialogElement.prototype.showModal = function () { this.setAttribute("open", ""); };
+  HTMLDialogElement.prototype.close = function () { this.removeAttribute("open"); };
+  const rows = [];
+  global.fetch = jest.fn(async (url, options) => {
+    if (url === "/api/reviews" && options.method === "POST") {
+      const review = JSON.parse(options.body);
+      rows.push({ product_id: review.menuId, rating: review.rating, review_text: review.text });
+      return { ok: true, json: async () => ({ saved: true }) };
+    }
+    return { ok: true, json: async () => url.startsWith("/api/menus?")
+      ? { items: [{ id: menuId, menuKey: menuId, cafeteria: "든든한동", name: "점심 식단", meal: "점심" }] }
+      : rows.slice() };
+  });
+  try {
+    const entry = { pathname: "/campus/menu/" + menuId, search: "?date=" + date, state: { writeReview: true } };
+    const page = () => render(<MemoryRouter initialEntries={[entry]}><App /></MemoryRouter>);
+    const initial = page();
+    fireEvent.click(await screen.findByRole("button", { name: "첫 리뷰 남기기" }));
+    const form = within(screen.getByRole("dialog"));
+    fireEvent.change(form.getByLabelText("별점"), { target: { value: "4" } });
+    fireEvent.change(form.getByLabelText("리뷰"), { target: { value: "저장된 첫 리뷰" } });
+    fireEvent.click(form.getByRole("button", { name: "리뷰 등록" }));
+    expect(await screen.findByText("저장된 첫 리뷰", { selector: "li p" })).toBeVisible();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    initial.unmount();
+    page();
+    expect(await screen.findByText("저장된 첫 리뷰", { selector: "li p" })).toBeVisible();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(rows).toHaveLength(1);
+  } finally {
+    global.fetch = originalFetch;
+    if (originalCrypto) Object.defineProperty(window, "crypto", originalCrypto);
+    else delete window.crypto;
+    HTMLDialogElement.prototype.showModal = originalShow;
+    HTMLDialogElement.prototype.close = originalClose;
     scroll.mockRestore();
   }
 });
