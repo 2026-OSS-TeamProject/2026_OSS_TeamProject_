@@ -3,6 +3,16 @@ import CampusReviewPhoto from "./CampusReviewPhoto";
 import styles from "../pages/CampusHome.module.css";
 
 const photoTypes = ["image/jpeg", "image/png", "image/webp"];
+const photoLimit = 3;
+
+function encodePhoto(photo) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result.split(",", 2)[1]);
+    reader.onerror = () => reject(new Error("사진을 읽지 못했어요. 다시 선택해 주세요."));
+    reader.readAsDataURL(photo);
+  });
+}
 
 export default function CampusReviewForm({ dialogRef, menu, draft, preview, onSave }) {
   const [message, setMessage] = useState("");
@@ -14,11 +24,12 @@ export default function CampusReviewForm({ dialogRef, menu, draft, preview, onSa
   function selectPhoto(event) {
     const file = event.target.files[0];
     if (!file) return;
-    if (!photoTypes.includes(file.type) || file.size === 0 || file.size > 5 * 1024 * 1024) {
+    if (!photoTypes.includes(file.type) || file.size === 0 || file.size > photoLimit * 1024 * 1024) {
       event.target.value = "";
-      setMessage("5MB 이하의 JPG, PNG, WebP 사진을 선택해 주세요.");
+      setMessage(`${photoLimit}MB 이하의 JPG, PNG, WebP 사진을 선택해 주세요.`);
       return;
     }
+    setMessage("");
     setPhotoChange(file);
   }
 
@@ -44,17 +55,19 @@ export default function CampusReviewForm({ dialogRef, menu, draft, preview, onSa
     }
     setSaving(true);
     try {
-      if (pending.current?.text !== text || pending.current?.rating !== rating) {
-        pending.current = { requestId: crypto.randomUUID(), rating, text };
+      if (pending.current?.text !== text || pending.current?.rating !== rating || pending.current?.photo !== photo) {
+        pending.current = { requestId: crypto.randomUUID(), rating, text, photo };
       }
+      const { requestId } = pending.current;
+      const photoBase64 = photo ? await encodePhoto(photo) : undefined;
       const response = await fetch("/api/reviews", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...pending.current, date: menu.id.slice(0, 10), menuId: menu.id, menuKey: menu.menuKey }),
+        body: JSON.stringify({ requestId, rating, text, photoBase64, date: menu.id.slice(0, 10), menuId: menu.id, menuKey: menu.menuKey }),
       });
       const result = await response.json();
       if (!response.ok || !result.saved) throw new Error(result.error || "리뷰를 저장하지 못했어요.");
       pending.current = null;
-      onSave({ rating, text });
+      onSave({ rating, text, photo });
       dialogRef.current?.close();
     } catch (error) {
       setMessage(error.message?.includes("요.") ? error.message : "리뷰를 저장하지 못했어요. 다시 시도해 주세요.");
@@ -67,6 +80,7 @@ export default function CampusReviewForm({ dialogRef, menu, draft, preview, onSa
       ref={dialogRef}
       aria-labelledby="review-title"
       onClose={reset}
+      onCancel={(event) => { if (saving) event.preventDefault(); }}
     >
       <h2 id="review-title">{draft ? "리뷰 수정" : "리뷰 작성"}</h2>
       <form className={styles.reviewForm} onInput={() => setMessage("")} onSubmit={handleSubmit}>
@@ -80,7 +94,7 @@ export default function CampusReviewForm({ dialogRef, menu, draft, preview, onSa
         </label>
         <label>
           별점
-          <select name="rating" defaultValue="" required>
+          <select name="rating" defaultValue="" required disabled={saving}>
             <option value="" disabled>별점을 선택해 주세요</option>
             {[1, 2, 3, 4, 5].map((score) => (
               <option key={score} value={score}>{score}점</option>
@@ -89,29 +103,27 @@ export default function CampusReviewForm({ dialogRef, menu, draft, preview, onSa
         </label>
         <label>
           리뷰
-          <textarea name="review" rows={4} maxLength={500} placeholder="소감을 남겨 주세요" required />
+          <textarea name="review" rows={4} maxLength={500} placeholder="소감을 남겨 주세요" required readOnly={saving} />
         </label>
-        {preview && (
-          <>
-            <label>
-              사진 첨부 (선택)
-              <input name="photo" type="file" accept={photoTypes.join(",")} onChange={selectPhoto} />
-            </label>
-            {photo && (
-              <div>
-                <CampusReviewPhoto photo={photo} />
-                <button type="button" className={styles.secondaryButton} onClick={(event) => {
-                  event.currentTarget.form.elements.photo.value = "";
-                  setPhotoChange(null);
-                }}>사진 제거</button>
-              </div>
-            )}
-            <p className={styles.reviewNotice}>미리보기 리뷰와 사진은 새로고침하면 사라져요.</p>
-          </>
+        <label>
+          사진 첨부 (선택)
+          <input name="photo" type="file" accept={photoTypes.join(",")} onChange={selectPhoto} disabled={saving} aria-describedby="review-photo-help" />
+        </label>
+        <p id="review-photo-help" className={styles.reviewNotice}>
+          JPG·PNG·WebP 1장, 최대 {photoLimit}MB.{preview ? " 미리보기 리뷰와 사진은 새로고침하면 사라져요." : " 첨부 사진은 리뷰와 함께 공개돼요."}
+        </p>
+        {photo && (
+          <div>
+            <CampusReviewPhoto photo={photo} />
+            <button type="button" className={styles.secondaryButton} disabled={saving} onClick={(event) => {
+              event.currentTarget.form.elements.photo.value = "";
+              setPhotoChange(null);
+            }}>사진 제거</button>
+          </div>
         )}
         {message && <p className={styles.reviewNotice} role="status">{message}</p>}
         <div className={styles.reviewButtons}>
-          <button type="button" onClick={() => dialogRef.current.close()}>취소</button>
+          <button type="button" disabled={saving} onClick={() => dialogRef.current.close()}>취소</button>
           <button type="submit" disabled={saving} className={styles.writeReview}>{saving ? "저장 중…" : draft ? "변경 저장" : "리뷰 등록"}</button>
         </div>
       </form>

@@ -45,4 +45,6 @@ HGU 한끼는 한동대학교 학생들을 위한 학식 메뉴 조회 및 리�
 ## 5. Vercel 배포 URL
 
 - 배포 URL: https://2026-oss-team-project-mu.vercel.app
+
+리뷰 사진 기능을 배포하기 전에 대상 PostgreSQL에서 `db/campus.sql`을 적용합니다. 기존 리뷰는 그대로 유지됩니다.
 - 
