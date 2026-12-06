@@ -22,6 +22,8 @@ test("Google callback issues a session that survives another request and clears 
     AUTH_ORIGIN: origin,
     AUTH_SESSION_SECRET: "a-local-test-secret-with-at-least-32-characters",
     GOOGLE_CLIENT_ID: "test-client",
+    VERCEL: "1",
+    VERCEL_ENV: "production",
   };
   for (const [key, value] of Object.entries(env)) {
     const original = process.env[key];
@@ -88,5 +90,10 @@ test("Google callback issues a session that survives another request and clears 
   const signedOut = await request(logout, { method: "POST", headers: { origin, cookie: session } });
   assert.equal(signedOut.status, 204);
   assert.match(signedOut.headers.getSetCookie()[0], /^__Host-campus-session=; .*Max-Age=0/);
+  assert.deepEqual(await (await request(base)).json(), { enabled: true, user: null });
+
+  process.env.AUTH_ORIGIN = "http://localhost:3000";
+  assert.deepEqual(await (await request(base)).json(), { enabled: false, user: null });
+  process.env.VERCEL_ENV = "development";
   assert.deepEqual(await (await request(base)).json(), { enabled: true, user: null });
 });

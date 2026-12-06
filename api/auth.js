@@ -43,8 +43,9 @@ module.exports = async (req, res) => {
   const origin = URL.canParse(AUTH_ORIGIN ?? "") ? new URL(AUTH_ORIGIN) : null;
   const secure = origin?.protocol === "https:";
   const loopback = ["localhost", "127.0.0.1", "[::1]"].includes(origin?.hostname);
+  const local = process.env.VERCEL_ENV === "development" || process.env.VERCEL !== "1";
   const enabled = Boolean(origin && AUTH_ORIGIN === origin.origin
-    && (secure || (origin.protocol === "http:" && loopback && process.env.VERCEL !== "1"))
+    && (secure || (origin.protocol === "http:" && loopback && local))
     && AUTH_SESSION_SECRET?.length >= 32 && GOOGLE_CLIENT_ID && GOOGLE_CLIENT_SECRET);
   const { action, state, code } = req.query;
 
