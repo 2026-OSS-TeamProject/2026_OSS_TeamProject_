@@ -45,7 +45,6 @@
   color: var(--muted);
   font-size: 13px;
 }
-.accountName { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .account a, .account button { padding: 7px 0; color: var(--chestnut); white-space: nowrap; }
 .account a:hover, .account button:hover { text-decoration: underline; }
 .account [role="alert"] { flex-basis: 100%; text-align: right; }

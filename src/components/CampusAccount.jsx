@@ -4,7 +4,9 @@ import styles from "../pages/CampusHome.module.css";
 
 export default function CampusAccount() {
   const { search } = useLocation();
-  const loginFailed = new URLSearchParams(search).get("auth") === "failed";
+  const authStatus = new URLSearchParams(search).get("auth");
+  const schoolRequired = authStatus === "school-required";
+  const loginFailed = schoolRequired || authStatus === "failed";
   const [account, setAccount] = useState(null);
   const [loggingOut, setLoggingOut] = useState(false);
   const [logoutFailed, setLogoutFailed] = useState(false);
@@ -41,11 +43,13 @@ export default function CampusAccount() {
   return (
     <div className={styles.account}>
       {account?.user && <>
-        <span className={styles.accountName}>{account.user.name || "Google 계정"}</span>
+        <span>학교 계정 인증 완료</span>
         <button type="button" onClick={logout} disabled={loggingOut}>로그아웃</button>
       </>}
-      {account?.enabled === true && !account.user && <a href="/api/auth?action=login">Google 로그인</a>}
-      {loginFailed && !account?.user && <span role="alert">로그인에 실패했어요.</span>}
+      {account?.enabled === true && !account.user && <a href="/api/auth?action=login">학교 계정 로그인</a>}
+      {loginFailed && !account?.user && (
+        <span role="alert">{schoolRequired ? "@handong.ac.kr 학교 계정으로 로그인해 주세요." : "로그인에 실패했어요."}</span>
+      )}
       {logoutFailed && <span role="alert">로그아웃에 실패했어요.</span>}
     </div>
   );
