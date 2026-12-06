@@ -190,6 +190,37 @@
 .description { margin: 12px 0 0; color: var(--muted); font-size: 13px; }
 .textLink { display: inline-flex; align-items: center; gap: 6px; color: var(--chestnut); font-weight: 500; }
 .detailHeading { padding-block: 28px 34px; }
+.nutrition { max-width: 780px; margin-bottom: 28px; }
+.nutrition button { margin-top: 10px; }
+.nutritionDish { margin-top: 12px; overflow: hidden; border: 1px solid var(--line); border-radius: 10px; background: var(--background); }
+.nutritionLabel {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; padding: 10px 16px;
+  color: var(--muted); background: var(--surface); font-size: 13px;
+}
+.nutritionLabel strong { color: var(--ink); font-size: 15px; font-weight: 700; }
+.nutritionUnit { margin-left: auto; color: var(--chestnut); font-weight: 600; }
+.nutritionValues {
+  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin: 0;
+  padding-block: 16px; text-align: center; font-variant-numeric: tabular-nums;
+}
+.nutritionValues > div + div { border-left: 1px solid var(--line); }
+.nutritionValues dt { color: var(--muted); font-size: 13px; }
+.nutritionValues dd { margin: 4px 0 0; color: var(--ink); font-size: 18px; font-weight: 700; }
+.nutritionValues dd small { font-size: 13px; font-weight: 500; }
+.nutritionValues > div:first-child dd { color: var(--chestnut); }
+@media (max-width: 520px) {
+  .nutritionLabel { padding: 10px 12px; }
+  .nutritionLabel strong + span:not(.nutritionUnit) { order: 1; width: 100%; }
+  .nutritionValues { grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 0 0 12px; }
+  .nutritionValues > div:first-child {
+    grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between;
+    margin: 0 12px 12px; padding-block: 8px; border-bottom: 1px solid var(--line);
+  }
+  .nutritionValues > div:first-child dd { margin: 0; }
+  .nutritionValues > div:nth-child(2) { border-left: none; }
+  .nutritionValues dd { font-size: 15px; }
+  .nutritionValues dd small { font-size: 12px; }
+}
 .detailReviews { max-width: 780px; padding-top: 18px; border-top: 2px solid var(--line); }
 .reviewList { display: grid; gap: 12px; margin: 16px 0 0; padding: 0; list-style: none; }
 .reviewList li { padding: 14px 16px; }
