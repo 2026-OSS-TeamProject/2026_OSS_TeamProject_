@@ -1,7 +1,10 @@
 const { createHash, createHmac, randomBytes, timingSafeEqual } = require("node:crypto");
+const { jwtDecode } = require("jwt-decode");
 
 const LOGIN_TTL = 10 * 60;
 const SESSION_TTL = 7 * 24 * 60 * 60;
+const SCHOOL_EMAIL_DOMAIN = "handong.ac.kr";
+const SCHOOL_WORKSPACE_DOMAINS = [SCHOOL_EMAIL_DOMAIN, "handong.edu"];
 
 function sign(value, secret) {
   const payload = Buffer.from(JSON.stringify(value)).toString("base64url");
@@ -59,14 +62,15 @@ module.exports = async (req, res) => {
     return res.status(503).end();
   }
 
-  const sessionName = secure ? "__Host-campus-session" : "campus-session";
+  const sessionName = secure ? "__Host-campus-school-session" : "campus-school-session";
   const loginName = secure ? "__Host-campus-login" : "campus-login";
   const callback = `${origin.origin}/api/auth?action=callback`;
   const clearLogin = cookie(loginName, "", 0, secure);
 
   if (action === undefined) {
     const session = readCookie(req, sessionName, AUTH_SESSION_SECRET);
-    return res.status(200).json({ enabled: true, user: session?.user ?? null });
+    const user = session?.schoolDomain === SCHOOL_EMAIL_DOMAIN ? session.user : null;
+    return res.status(200).json({ enabled: true, user });
   }
 
   if (action === "logout") {
@@ -77,14 +81,17 @@ module.exports = async (req, res) => {
 
   if (action === "login") {
     const loginState = randomBytes(32).toString("base64url");
+    const nonce = randomBytes(32).toString("base64url");
     const verifier = randomBytes(32).toString("base64url");
-    const ticket = sign({ state: loginState, verifier, expiresAt: Date.now() + LOGIN_TTL * 1000 }, AUTH_SESSION_SECRET);
+    const ticket = sign({ state: loginState, nonce, verifier, expiresAt: Date.now() + LOGIN_TTL * 1000 }, AUTH_SESSION_SECRET);
     const params = new URLSearchParams({
       client_id: GOOGLE_CLIENT_ID,
       redirect_uri: callback,
       response_type: "code",
-      scope: "openid profile",
+      scope: "openid email",
+      prompt: "select_account",
       state: loginState,
+      nonce,
       code_challenge: createHash("sha256").update(verifier).digest("base64url"),
       code_challenge_method: "S256",
     });
@@ -116,20 +123,24 @@ module.exports = async (req, res) => {
       signal: AbortSignal.timeout(5000),
     });
     if (!tokenResponse.ok) return redirect(res, "/campus?auth=failed");
-    const { access_token: accessToken } = await tokenResponse.json();
-    if (typeof accessToken !== "string" || !accessToken) return redirect(res, "/campus?auth=failed");
+    const { id_token: idToken } = await tokenResponse.json();
+    // OIDC permits relying on TLS for tokens received directly from the fixed token endpoint.
+    const { iss, aud, azp, exp, nonce, sub, email, email_verified, hd } = jwtDecode(idToken);
+    if (!["https://accounts.google.com", "accounts.google.com"].includes(iss)
+      || aud !== GOOGLE_CLIENT_ID || (azp !== undefined && azp !== GOOGLE_CLIENT_ID)
+      || !Number.isFinite(exp) || exp * 1000 <= Date.now() || nonce !== ticket.nonce
+      || typeof sub !== "string" || !sub || sub.length > 255) {
+      return redirect(res, "/campus?auth=failed");
+    }
 
-    const profileResponse = await fetch("https://openidconnect.googleapis.com/v1/userinfo", {
-      headers: { Authorization: `Bearer ${accessToken}` },
-      redirect: "error",
-      signal: AbortSignal.timeout(5000),
-    });
-    if (!profileResponse.ok) return redirect(res, "/campus?auth=failed");
-    const { sub, name } = await profileResponse.json();
-    if (typeof sub !== "string" || !sub || sub.length > 255) return redirect(res, "/campus?auth=failed");
+    const emailDomain = typeof email === "string" && /^[^@\s]+@[^@\s]+$/.test(email)
+      ? email.split("@")[1].toLowerCase() : null;
+    if (email_verified !== true || emailDomain !== SCHOOL_EMAIL_DOMAIN || !SCHOOL_WORKSPACE_DOMAINS.includes(hd)) {
+      return redirect(res, "/campus?auth=school-required");
+    }
 
-    const user = { id: sub, name: typeof name === "string" ? name.trim().slice(0, 80) : "" };
-    const session = sign({ user, expiresAt: Date.now() + SESSION_TTL * 1000 }, AUTH_SESSION_SECRET);
+    const user = { id: sub };
+    const session = sign({ user, schoolDomain: emailDomain, expiresAt: Date.now() + SESSION_TTL * 1000 }, AUTH_SESSION_SECRET);
     res.setHeader("Set-Cookie", [cookie(sessionName, session, SESSION_TTL, secure), clearLogin]);
     return redirect(res, "/campus");
   } catch {
