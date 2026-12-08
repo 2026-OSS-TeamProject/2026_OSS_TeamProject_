@@ -75,4 +75,6 @@ Google이 확인한 이메일 주소가 `@handong.ac.kr`이고, Google Workspace
 ## 5. Vercel 배포 URL
 
 - 배포 URL: https://2026-oss-team-project-mu.vercel.app
+
+리뷰 사진 기능을 배포하기 전에 대상 PostgreSQL에서 `db/campus.sql`을 적용합니다. 기존 리뷰는 그대로 유지됩니다.
 - 

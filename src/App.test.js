@@ -128,7 +128,7 @@ test.each(["/", "/campus?layout=compact", "/campus?ratings=sample"])("preserves 
       fireEvent.change(create.getByLabelText("리뷰"), { target: { value: "면이 쫄깃했어요." } });
       const attachment = create.getByLabelText("사진 첨부 (선택)");
       fireEvent.change(attachment, { target: { files: [new File(["text"], "note.txt", { type: "text/plain" })] } });
-      expect(create.getByRole("status")).toHaveTextContent("5MB 이하");
+      expect(create.getByRole("status")).toHaveTextContent("3MB 이하");
       const photo = new File(["photo"], "ramen.png", { type: "image/png" });
       fireEvent.change(attachment, { target: { files: [photo] } });
       expect(create.getByRole("img", { name: "리뷰 첨부 사진" })).toHaveAttribute("src", "blob:ramen.png");
@@ -190,22 +190,27 @@ test.each(["/", "/campus?layout=compact", "/campus?ratings=sample"])("preserves 
   }
 });
 
-test("saves a first review, displays it immediately and keeps the editor closed on refresh", async () => {
+test("saves and reloads a first review with its attached photo", async () => {
   const date = "2026-12-04";
   const menuId = date + "-haksik-1";
   const originalFetch = global.fetch;
   const originalCrypto = Object.getOwnPropertyDescriptor(window, "crypto");
   const originalShow = HTMLDialogElement.prototype.showModal;
   const originalClose = HTMLDialogElement.prototype.close;
+  const originalCreateObjectURL = URL.createObjectURL;
+  const originalRevokeObjectURL = URL.revokeObjectURL;
+  URL.createObjectURL = jest.fn(() => "blob:meal-photo");
+  URL.revokeObjectURL = jest.fn();
   const scroll = jest.spyOn(window, "scrollTo").mockImplementation(() => {});
-  Object.defineProperty(window, "crypto", { configurable: true, value: { randomUUID: () => "c73e1035-db4b-4099-a5ec-7e0a6343bb09" } });
+  const requestId = "c73e1035-db4b-4099-a5ec-7e0a6343bb09";
+  Object.defineProperty(window, "crypto", { configurable: true, value: { randomUUID: () => requestId } });
   HTMLDialogElement.prototype.showModal = function () { this.setAttribute("open", ""); };
   HTMLDialogElement.prototype.close = function () { this.removeAttribute("open"); };
   const rows = [];
   global.fetch = jest.fn(async (url, options) => {
     if (url === "/api/reviews" && options.method === "POST") {
       const review = JSON.parse(options.body);
-      rows.push({ product_id: review.menuId, rating: review.rating, review_text: review.text });
+      rows.push({ product_id: review.menuId, rating: review.rating, review_text: review.text, photo_id: review.photoBase64 === "cGhvdG8=" ? review.requestId : null });
       return { ok: true, json: async () => ({ saved: true }) };
     }
     return { ok: true, json: async () => url.startsWith("/api/menus?")
@@ -220,12 +225,16 @@ test("saves a first review, displays it immediately and keeps the editor closed 
     const form = within(screen.getByRole("dialog"));
     fireEvent.change(form.getByLabelText("별점"), { target: { value: "4" } });
     fireEvent.change(form.getByLabelText("리뷰"), { target: { value: "저장된 첫 리뷰" } });
+    const photo = new File(["photo"], "meal.png", { type: "image/png" });
+    fireEvent.change(form.getByLabelText("사진 첨부 (선택)"), { target: { files: [photo] } });
+    expect(form.getByRole("img", { name: "리뷰 첨부 사진" })).toHaveAttribute("src", "blob:meal-photo");
     fireEvent.click(form.getByRole("button", { name: "리뷰 등록" }));
     expect(await screen.findByText("저장된 첫 리뷰", { selector: "li p" })).toBeVisible();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     initial.unmount();
     page();
     expect(await screen.findByText("저장된 첫 리뷰", { selector: "li p" })).toBeVisible();
+    expect(screen.getByRole("img", { name: "리뷰 첨부 사진" })).toHaveAttribute("src", `/api/reviews?photo=${requestId}`);
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(rows).toHaveLength(1);
   } finally {
@@ -234,6 +243,10 @@ test("saves a first review, displays it immediately and keeps the editor closed 
     else delete window.crypto;
     HTMLDialogElement.prototype.showModal = originalShow;
     HTMLDialogElement.prototype.close = originalClose;
+    if (originalCreateObjectURL === undefined) delete URL.createObjectURL;
+    else URL.createObjectURL = originalCreateObjectURL;
+    if (originalRevokeObjectURL === undefined) delete URL.revokeObjectURL;
+    else URL.revokeObjectURL = originalRevokeObjectURL;
     scroll.mockRestore();
   }
 });
