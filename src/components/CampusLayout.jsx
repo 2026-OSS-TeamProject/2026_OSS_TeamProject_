@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { LuUtensils } from "react-icons/lu";
+import CampusAccount from "./CampusAccount";
 import { isSampleReviewPreview } from "../data/useCampusReviews";
 import styles from "../pages/CampusHome.module.css";
 
@@ -54,7 +55,7 @@ export default function CampusLayout() {
             <NavLink to={`/campus/ranking${previewSearch}`}>랭킹</NavLink>
             <NavLink to={`/campus/reviews${previewSearch}`}>나의 리뷰</NavLink>
           </nav>
-          <span className={styles.school}>한동대학교 학식</span>
+          <CampusAccount />
         </div>
       </header>
       <Outlet context={{ layout, draftReviews, saveDraft, deleteDraft, reviewPreview }} />
