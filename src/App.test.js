@@ -66,7 +66,8 @@ test.each(["/", "/campus?layout=compact", "/campus?ratings=sample"])("preserves 
         { product_id: "another-menu", rating: 1 },
       ];
       if (url.includes("smart.handong.edu")) return { haksik, moms: [] };
-      return { current: { temperature_2m: 15, weather_code: 0 } };
+      if (url === "/api/weather") return { temperature: 15, pty: 0, sky: 1 };
+      return {};
     },
   }));
 

@@ -34,9 +34,14 @@ module.exports = async (req, res) => {
     const nowBase = kstBase(40, "00");
     const [now, forecast] = await Promise.all([
       callKma(key, "getUltraSrtNcst", nowBase, 10),
-      callKma(key, "getUltraSrtFcst", kstBase(45, "30"), 60),
+      // 하늘 예보가 늦어져도 관측된 기온과 강수 형태는 표시한다.
+      callKma(key, "getUltraSrtFcst", kstBase(45, "30"), 60).catch(() => []),
     ]);
     const obs = Object.fromEntries(now.map((i) => [i.category, i.obsrValue]));
+    const temperature = Number(obs.T1H);
+    if (!String(obs.T1H ?? "").trim() || !Number.isFinite(temperature)) {
+      throw new Error("기온 관측값 누락");
+    }
     const sky = forecast
       .filter((i) => i.category === "SKY")
       .sort((a, b) => (a.fcstDate + a.fcstTime).localeCompare(b.fcstDate + b.fcstTime))[0];
@@ -44,8 +49,8 @@ module.exports = async (req, res) => {
     return res.status(200).json({
       baseDate: nowBase.base_date,
       baseTime: nowBase.base_time,
-      temperature: Number(obs.T1H), // 기온(℃)
-      pty: Number(obs.PTY), // 강수 형태: 0 없음, 1·5 비, 2·6 비/눈, 3·7 눈
+      temperature,
+      pty: String(obs.PTY ?? "").trim() ? Number(obs.PTY) : null, // 0 없음, 1·5 비, 2·6 비/눈, 3·7 눈
       rain1h: obs.RN1, // 1시간 강수량(mm)
       humidity: Number(obs.REH), // 습도(%)
       sky: sky ? Number(sky.fcstValue) : null, // 하늘 상태: 1 맑음, 3 구름많음, 4 흐림
