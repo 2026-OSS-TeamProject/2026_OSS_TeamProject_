@@ -137,10 +137,11 @@
 .weather[data-temperature="cool"] { --weather-tint: #FFF8F2; }
 .weather[data-temperature="warm"] { --weather-tint: var(--secondary); }
 .weatherTop { display: grid; grid-template-columns: minmax(0, 1fr) minmax(75px, 46%); gap: 8px; align-items: center; }
-.weatherReading { display: grid; grid-template-columns: auto 1fr; align-items: baseline; gap: 2px 6px; }
-.weatherReading h2 { grid-column: 1 / -1; font-size: 15px; }
+.weatherReading { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; }
+.weatherReading h2 { width: 100%; font-size: 15px; }
 .weatherReading strong { font-size: 30px; font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums; }
 .weatherReading > span { font-size: 13px; }
+.weatherSource { margin: 4px 0 0; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 .weatherScene { position: relative; height: 72px; overflow: hidden; isolation: isolate; color: var(--muted); }
 .weather[data-sky="맑음"] .weatherScene { color: #a94a19; }
 .sun { position: absolute; top: 14px; right: 19%; width: 29px; height: 29px; background: currentColor; border-radius: 50%; }
@@ -157,11 +158,14 @@
 }
 .cloud::after { left: 15px; width: 24px; height: 24px; }
 .weather:not([data-sky="맑음"]) .cloud { display: block; }
-.weather:is([data-sky="눈"], [data-sky="비"], [data-sky="안개"], [data-sky="뇌우"]) .sun { display: none; }
+.weather:is([data-sky="눈"], [data-sky="비"], [data-sky="진눈깨비"], [data-sky="흐림"]) .sun { display: none; }
 .precipitation { display: none; position: absolute; top: 47px; right: 44%; width: 2px; height: 7px; border-radius: 3px; background: currentColor; box-shadow: -10px 2px, 11px 1px; }
-.weather:is([data-sky="비"], [data-sky="뇌우"], [data-sky="눈"], [data-sky="안개"]) .precipitation { display: block; }
+.weather:is([data-sky="비"], [data-sky="진눈깨비"], [data-sky="눈"]) .precipitation { display: block; }
 .weather[data-sky="눈"] .precipitation { width: 4px; height: 4px; border-radius: 50%; }
-.weather[data-sky="안개"] .precipitation { right: 27%; width: 43px; height: 2px; box-shadow: -12px 5px, 3px 10px; }
+.weather[data-sky="진눈깨비"] .precipitation::after {
+  content: ""; position: absolute; top: 4px; left: -6px; width: 4px; height: 4px;
+  border-radius: 50%; background: currentColor; box-shadow: 11px -3px;
+}
 .hills, .hills::after {
   position: absolute; bottom: -17px; left: -10%; width: 86%; height: 30px; content: "";
   border-top: 2px solid currentColor; border-radius: 65% 70% 0 0; transform: rotate(6deg);
@@ -172,9 +176,9 @@
   .weatherScene[data-moving] .sun { animation: rise 3.6s cubic-bezier(.2,.7,.2,1) both; }
   .weatherScene[data-moving] .sun::before { animation: turnRays 4.6s ease-out both; }
   .weatherScene[data-moving] .cloud { animation: drift 4.6s ease-in-out; }
-  .weather:is([data-sky="비"], [data-sky="뇌우"]) [data-moving] .precipitation { animation: fallingRain .9s ease-in 5; }
+  .weather:is([data-sky="비"], [data-sky="진눈깨비"]) [data-moving] .precipitation { animation: fallingRain .9s ease-in 5; }
   .weather[data-sky="눈"] [data-moving] .precipitation { animation: fallingSnow 1.5s ease-in-out 3; }
-  .weather[data-sky="안개"] [data-moving] .precipitation { animation: drift 4.6s ease-in-out reverse; }
+  .weather[data-sky="진눈깨비"] [data-moving] .precipitation::after { animation: drift .9s ease-in-out 5; }
 }
 @keyframes rise { from { transform: translate(-18px, 20px) scale(.8); } to { transform: none; } }
 @keyframes turnRays { from { transform: rotate(-65deg); } to { transform: none; } }

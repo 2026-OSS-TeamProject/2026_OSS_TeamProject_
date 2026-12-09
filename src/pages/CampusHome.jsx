@@ -196,7 +196,7 @@ export default function CampusHome() {
         </section>
 
         <aside className={styles.aside} aria-label="날씨와 식당 안내">
-          <CampusWeather menus={selectedDate === today ? mealMenus : []} search={search} />
+          <CampusWeather menus={selectedDate === today ? mealMenus : []} search={search} time={time} />
           <Link className={styles.guideLink} to="/campus/dining">
             <LuMapPin aria-hidden="true" />
             <span><strong>식당 안내</strong><small>위치와 운영시간</small></span>
