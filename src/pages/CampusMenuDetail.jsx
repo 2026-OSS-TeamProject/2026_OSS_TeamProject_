@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigationType, useOutletContext, useParams } fro
 import { LuArrowLeft } from "react-icons/lu";
 import CampusReviewForm from "../components/CampusReviewForm";
 import CampusReviewPhoto from "../components/CampusReviewPhoto";
+import LoungeNutrition from "../components/LoungeNutrition";
 import { menuFacts } from "../data/campusDining";
 import { useCampusMenus, validDate } from "../data/useCampusMenus";
 import useCampusReviews, { sampleReviewsFor } from "../data/useCampusReviews";
@@ -62,6 +63,9 @@ export default function CampusMenuDetail() {
               {menu.components && <ul className={styles.mealComponents}>{menu.components.map((part, i) => <li key={i}>{part}</li>)}</ul>}
               {menu.rice && <p className={styles.description}>제공되는 밥 · {menu.rice}</p>}
             </header>
+            {menu.cafeteria === "한동라운지" && !/곱[배빼베]기/.test(menu.name.split("/")[0]) && (
+              <LoungeNutrition key={menu.name} name={menu.name} />
+            )}
             <section className={styles.detailReviews} aria-labelledby="menu-reviews">
               <div className={styles.sectionHeading}>
                 <h2 id="menu-reviews">리뷰{reviews.length > 0 && ` ${reviews.length}개`}</h2>

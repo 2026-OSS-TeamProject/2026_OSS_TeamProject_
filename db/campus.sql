@@ -34,4 +34,10 @@ ALTER TABLE campus.review
   ADD COLUMN IF NOT EXISTS photo_type text;
 CREATE INDEX IF NOT EXISTS review_menu_time_idx ON campus.review(menu_key, created_at DESC);
 CREATE INDEX IF NOT EXISTS review_created_at_idx ON campus.review(created_at);
+
+CREATE TABLE IF NOT EXISTS campus.lounge_nutrition (
+  food_code text PRIMARY KEY,
+  nutrients jsonb NOT NULL,
+  fetched_at timestamptz NOT NULL
+);
 COMMIT;
