@@ -26,8 +26,8 @@ test.each([
     const links = within(table).getAllByRole("link");
     expect(links.map((link) => link.textContent)).toEqual(["홍짬뽕", "등심돈까스"]);
     expect(links[0]).toHaveAttribute("href", `/campus/menu/${date}-hyoam-1-1`);
-    expect(within(links[0].closest("tr")).getByText("10개")).toBeInTheDocument();
-    expect(within(links[0].closest("tr")).getByText("4.25")).toBeInTheDocument();
+    expect(within(links[0].closest("tr")).getByText("4.5 / 10개")).toBeInTheDocument();
+    expect(within(table).queryByText("4.25")).not.toBeInTheDocument();
     expect(screen.getByText(`${date.slice(5)} ${meal} · ${hours} 사이 작성된 리뷰 · ${status}`)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: meal === "점심" ? "저녁" : "점심" })).not.toBeInTheDocument();
     expect(global.fetch).toHaveBeenCalledWith(`/api/ranking?date=${date}&meal=${meal}`, expect.anything());

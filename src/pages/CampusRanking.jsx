@@ -96,7 +96,7 @@ export default function CampusRanking() {
         <p className={styles.description}>
           {date.slice(5)} {meal} · {start}–{end} 사이 작성된 리뷰 · {windowStatus(date, meal, now)}
         </p>
-        <p className={styles.description}>점수 = (별점 합 + 3점×2) ÷ (리뷰 수 + 2) · 리뷰가 많고 별점이 높을수록 위로 올라가요</p>
+        <p className={styles.description}>리뷰가 많고 별점이 높을수록 위로 올라가요</p>
         {reviewPreview && <p className={styles.description}>샘플 별점 · 화면 확인용 예시</p>}
         {current?.rows.length ? (
           <>
@@ -105,19 +105,17 @@ export default function CampusRanking() {
               <table aria-label={`${meal} 인기 메뉴`}>
                 <thead><tr>
                   <th scope="col">순위</th><th scope="col">메뉴</th>
-                  <th scope="col">리뷰 수</th><th scope="col">평균 별점</th><th scope="col">점수</th>
+                  <th scope="col">평균 별점 / 리뷰 수</th>
                 </tr></thead>
                 <tbody>
-                  {current.rows.map(({ menuKey, id, name, cafeteria, average, count, score }, index) => (
+                  {current.rows.map(({ menuKey, id, name, cafeteria, average, count }, index) => (
                     <tr key={menuKey}>
                       <td>{index + 1}</td>
                       <th scope="row">
                         {id ? <Link className={styles.textLink} to={{ pathname: `/campus/menu/${id}`, search }}>{name}</Link> : name}
                         <p className={styles.eyebrow}>{cafeteria}</p>
                       </th>
-                      <td>{count}개</td>
-                      <td>{average.toFixed(1)} / 5</td>
-                      <td>{score.toFixed(2)}</td>
+                      <td>{average.toFixed(1)} / {count}개</td>
                     </tr>
                   ))}
                 </tbody>
