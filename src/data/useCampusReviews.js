@@ -45,10 +45,10 @@ export default function useCampusReviews(enabled, date, revision = 0) {
       if (controller.signal.aborted) return;
 
       const byMenu = new Map();
-      for (const { product_id: menuId, rating, review_text: text, photo_id: photoId } of reviews.filter(Boolean)) {
+      for (const { product_id: menuId, rating, review_text: text, photo_id: photoId, created_at: createdAt } of reviews.filter(Boolean)) {
         if (typeof menuId !== "string" || !Number.isInteger(rating) || rating < 1 || rating > 5) continue;
         if (!byMenu.has(menuId)) byMenu.set(menuId, []);
-        byMenu.get(menuId).push({ rating, text: typeof text === "string" ? text.trim() : "", photoId });
+        byMenu.get(menuId).push({ rating, text: typeof text === "string" ? text.trim() : "", photoId, createdAt });
       }
       setResult({ date, revision, byMenu, status: "ready" });
     }
