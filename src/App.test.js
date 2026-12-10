@@ -60,7 +60,7 @@ test.each(["/", "/campus?layout=compact", "/campus?ratings=sample"])("preserves 
     ok: true,
     json: async () => {
       if (url.endsWith("/reviews")) return [
-        { product_id: menuId, rating: 5, review_text: "맛있게 먹었어요." },
+        { product_id: menuId, rating: 5, review_text: "맛있게 먹었어요.", created_at: `${today}T03:34:00.000Z` },
         { product_id: menuId, rating: 4, review_text: "간이 적당했어요." },
         { product_id: menuId, rating: 0 },
         { product_id: "another-menu", rating: 1 },
@@ -98,6 +98,10 @@ test.each(["/", "/campus?layout=compact", "/campus?ratings=sample"])("preserves 
       const reviews = await screen.findByRole("region", { name: `리뷰 ${count}개` });
       expect(within(reviews).getAllByRole("listitem")).toHaveLength(count);
       expect(within(reviews).getByText(hasSampleRatings ? "따뜻할 때 먹으니 맛있었어요." : "맛있게 먹었어요.")).toBeInTheDocument();
+      if (hasReviews) {
+        expect(within(reviews).getByText(`${today.slice(5)} 12:34`)).toHaveAttribute("datetime", `${today}T03:34:00.000Z`);
+        expect(within(reviews).getAllByRole("listitem")[1].querySelector("time")).toBeNull();
+      }
     } else {
       expect(await screen.findByText("리뷰 정보를 확인할 수 없어요.")).toBeInTheDocument();
     }

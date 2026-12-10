@@ -9,6 +9,18 @@ import { useCampusMenus, validDate } from "../data/useCampusMenus";
 import useCampusReviews, { sampleReviewsFor } from "../data/useCampusReviews";
 import styles from "./CampusHome.module.css";
 
+const reviewTimeParts = new Intl.DateTimeFormat("en-US", {
+  timeZone: "Asia/Seoul", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+});
+
+// 리뷰를 쓴 한국 시각을 "12-10 12:34"처럼 보여 준다.
+function reviewTime(value) {
+  const time = new Date(value);
+  if (!value || Number.isNaN(time.getTime())) return null;
+  const part = Object.fromEntries(reviewTimeParts.formatToParts(time).map(({ type, value }) => [type, value]));
+  return `${part.month}-${part.day} ${part.hour}:${part.minute}`;
+}
+
 function openReviewDialog(dialog, draft) {
   const form = dialog.querySelector("form");
   form.reset();
@@ -76,10 +88,11 @@ export default function CampusMenuDetail() {
               {showSampleReviews && <p className={styles.description}>샘플 리뷰 · 화면 확인용 예시</p>}
               {reviews.length > 0 ? (
                 <ul className={styles.reviewList}>
-                  {reviews.map(({ rating, text, mine, photo, photoId }, index) => (
+                  {reviews.map(({ rating, text, mine, photo, photoId, createdAt }, index) => (
                     <li key={index}>
                       <span className={styles.menuRating} aria-label={`별점 5점 만점에 ${rating}점`}>★ {rating.toFixed(1)}</span>
                       {mine && <span className={styles.ownReview}>내 리뷰</span>}
+                      {reviewTime(createdAt) && <time className={styles.reviewTime} dateTime={createdAt}>{reviewTime(createdAt)}</time>}
                       {text && <p>{text}</p>}
                       {(photo || photoId) && <CampusReviewPhoto photo={photo} photoId={photoId} />}
                     </li>

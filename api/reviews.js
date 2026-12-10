@@ -32,7 +32,7 @@ module.exports = async (req, res) => {
       }
       if (!validDay(req.query.date)) return res.status(400).end();
       const result = await database().query(
-        `SELECT o.display_id AS product_id, r.rating, r.review_text,
+        `SELECT o.display_id AS product_id, r.rating, r.review_text, r.created_at,
            CASE WHEN r.photo_type IS NOT NULL THEN r.request_id END AS photo_id
          FROM campus.offering o JOIN campus.review r USING (menu_key)
          WHERE o.day=$1 ORDER BY r.created_at DESC,r.request_id`, [req.query.date]);
