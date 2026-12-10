@@ -1,16 +1,17 @@
-const { weeklyRanking } = require("../server/campusDatabase");
+const { mealRanking } = require("../server/campusDatabase");
+const { rankingWindows } = require("../src/data/campusMenus");
 const { validDay } = require("../server/schoolMenus");
 
 module.exports = async (req, res) => {
   res.setHeader("Cache-Control", "no-store");
   if (req.method !== "GET") return res.status(405).setHeader("Allow", "GET").end();
-  const { week } = req.query;
-  if (!validDay(week) || new Date(week).getUTCDay() !== 1) {
-    return res.status(400).json({ error: "집계할 주의 월요일을 확인해 주세요." });
+  const { date, meal } = req.query;
+  if (!validDay(date) || !Object.hasOwn(rankingWindows, meal)) {
+    return res.status(400).json({ error: "집계할 날짜와 끼니(점심·저녁)를 확인해 주세요." });
   }
   try {
-    return res.json(await weeklyRanking(week));
+    return res.json(await mealRanking(date, meal));
   } catch {
-    return res.status(503).json({ error: "주간 랭킹을 불러올 수 없어요." });
+    return res.status(503).json({ error: "랭킹을 불러올 수 없어요." });
   }
 };

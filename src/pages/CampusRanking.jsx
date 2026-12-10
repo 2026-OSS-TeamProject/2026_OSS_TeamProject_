@@ -1,11 +1,30 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation, useOutletContext } from "react-router-dom";
-import { fetchCampusMenus } from "../data/campusMenus";
+import { fetchCampusMenus, rankingWindows } from "../data/campusMenus";
+import { campusMealClock } from "../data/campusDining";
 import { campusToday, dateKey, shiftDate } from "../data/useCampusMenus";
 import { sampleReviewsFor } from "../data/useCampusReviews";
 import styles from "./CampusHome.module.css";
 
-async function previewRanking(today, start, end, drafts, signal) {
+const score = (total, count) => (total + 6) / (count + 2);
+
+// 실시간 집계: 지금 시간대의 끼니만 보여 준다. 점심 시간 전에는 전날 저녁, 저녁 시간 전에는 오늘 점심 결과다.
+function defaultRanking(now) {
+  const today = campusToday(now);
+  const { time } = campusMealClock(now);
+  if (time < rankingWindows.점심[0]) return { date: dateKey(shiftDate(new Date(today), -1)), meal: "저녁" };
+  return { date: today, meal: time < rankingWindows.저녁[0] ? "점심" : "저녁" };
+}
+
+function windowStatus(date, meal, now) {
+  const [start, end] = rankingWindows[meal];
+  const current = `${campusToday(now)} ${campusMealClock(now).time}`;
+  if (current < `${date} ${start}`) return "집계 전";
+  return current < `${date} ${end}` ? "집계 중" : "마감";
+}
+
+async function previewRanking(date, meal, drafts, signal) {
+  const [start, end] = rankingWindows[meal];
   const groups = new Map();
   function add(menu, reviews) {
     if (!reviews.length) return;
@@ -17,81 +36,88 @@ async function previewRanking(today, start, end, drafts, signal) {
   }
 
   let message;
+  const served = new Set();
   try {
-    const menus = await fetchCampusMenus(today, signal);
-    const sampled = new Set();
+    const menus = (await fetchCampusMenus(date, signal)).filter(menu => !menu.meal || menu.meal === meal);
     menus.forEach((menu, index) => {
       const key = menu.menuKey || menu.id;
-      if (!sampled.has(key)) add(menu, sampleReviewsFor(index));
-      sampled.add(key);
+      if (!served.has(key)) add(menu, sampleReviewsFor(index));
+      served.add(key);
     });
   } catch {
     message = "일부 식단을 불러오지 못했어요.";
   }
   for (const review of Object.values(drafts)) {
-    const day = campusToday(new Date(review.createdAt));
-    if (day >= start && day <= end) add(review.menu, [review]);
+    const written = new Date(review.createdAt);
+    const time = `${campusToday(written)} ${campusMealClock(written).time}`;
+    if (served.has(review.menu.menuKey || review.menu.id) && time >= `${date} ${start}` && time < `${date} ${end}`) {
+      add(review.menu, [review]);
+    }
   }
-  const rows = Array.from(groups.values(), group => ({ ...group, average: group.total / group.count }));
-  rows.sort((a, b) => b.average - a.average || b.count - a.count || a.menuKey.localeCompare(b.menuKey));
-  return { rows, message };
+  const rows = Array.from(groups.values(), group => ({
+    ...group, average: group.total / group.count, score: score(group.total, group.count),
+  }));
+  rows.sort((a, b) => b.score - a.score || b.count - a.count || a.menuKey.localeCompare(b.menuKey));
+  return { rows: rows.slice(0, 5), message };
 }
 
 export default function CampusRanking() {
   const { search } = useLocation();
   const { draftReviews, reviewPreview } = useOutletContext();
+  const now = new Date(Date.now());
+  const { date, meal } = defaultRanking(now);
+  const [start, end] = rankingWindows[meal];
   const [result, setResult] = useState(null);
-  const today = campusToday(new Date(Date.now()));
-  const date = new Date(today);
-  const monday = shiftDate(date, -((date.getUTCDay() + 6) % 7));
-  const start = dateKey(monday);
-  const end = dateKey(shiftDate(monday, 6));
 
   useEffect(() => {
     const controller = new AbortController();
     async function load() {
-      if (reviewPreview) return previewRanking(today, start, end, draftReviews, controller.signal);
-      const response = await fetch(`/api/ranking?week=${start}`, { signal: controller.signal });
+      if (reviewPreview) return previewRanking(date, meal, draftReviews, controller.signal);
+      const response = await fetch(`/api/ranking?date=${date}&meal=${meal}`, { signal: controller.signal });
       if (!response.ok) throw new Error("ranking");
       const rows = await response.json();
       if (!Array.isArray(rows)) throw new Error("ranking");
       return { rows };
     }
     function update(value) {
-      if (!controller.signal.aborted) setResult({ ...value, start, reviewPreview });
+      if (!controller.signal.aborted) setResult({ ...value, date, meal, reviewPreview });
     }
-    load().then(update).catch(() => update({ rows: [], message: "주간 랭킹을 불러올 수 없어요." }));
+    load().then(update).catch(() => update({ rows: [], message: "랭킹을 불러올 수 없어요." }));
     return () => controller.abort();
-  }, [today, start, end, draftReviews, reviewPreview]);
+  }, [date, meal, draftReviews, reviewPreview]);
 
-  const current = result?.start === start && result.reviewPreview === reviewPreview ? result : null;
-  const message = current ? current.message || "이번 주에 리뷰가 등록된 메뉴가 없어요." : "리뷰를 불러오는 중이에요.";
+  const current = result?.date === date && result.meal === meal && result.reviewPreview === reviewPreview ? result : null;
+  const message = current ? current.message || "이 시간에 작성된 리뷰가 없어요." : "리뷰를 불러오는 중이에요.";
 
   return (
     <main className={styles.subpage}>
       <div className={styles.container}>
         <h1>리뷰 랭킹</h1>
-        <p className={styles.description}>이번 주 작성된 리뷰 · {start} ~ {end} (한국 시간) · 평균 별점순, 동점이면 리뷰 수순</p>
+        <p className={styles.description}>
+          {date.slice(5)} {meal} · {start}–{end} 사이 작성된 리뷰 · {windowStatus(date, meal, now)}
+        </p>
+        <p className={styles.description}>점수 = (별점 합 + 3점×2) ÷ (리뷰 수 + 2) · 리뷰가 많고 별점이 높을수록 위로 올라가요</p>
         {reviewPreview && <p className={styles.description}>샘플 별점 · 화면 확인용 예시</p>}
         {current?.rows.length ? (
           <>
             {current.message && <p className={styles.description} role="status">{current.message}</p>}
             <div className={styles.tableWrap}>
-              <table aria-label="이번 주 인기 메뉴">
+              <table aria-label={`${meal} 인기 메뉴`}>
                 <thead><tr>
                   <th scope="col">순위</th><th scope="col">메뉴</th>
-                  <th scope="col">평균 별점</th><th scope="col">리뷰 수</th>
+                  <th scope="col">리뷰 수</th><th scope="col">평균 별점</th><th scope="col">점수</th>
                 </tr></thead>
                 <tbody>
-                  {current.rows.map(({ menuKey, id, name, cafeteria, meal, average, count }, index) => (
+                  {current.rows.map(({ menuKey, id, name, cafeteria, average, count, score }, index) => (
                     <tr key={menuKey}>
                       <td>{index + 1}</td>
                       <th scope="row">
                         {id ? <Link className={styles.textLink} to={{ pathname: `/campus/menu/${id}`, search }}>{name}</Link> : name}
-                        <p className={styles.eyebrow}>{cafeteria}{id && <> · <time dateTime={id.slice(0, 10)}>{id.slice(5, 10)}</time></>}{meal && ` · ${meal}`}</p>
+                        <p className={styles.eyebrow}>{cafeteria}</p>
                       </th>
-                      <td>{average.toFixed(1)} / 5</td>
                       <td>{count}개</td>
+                      <td>{average.toFixed(1)} / 5</td>
+                      <td>{score.toFixed(2)}</td>
                     </tr>
                   ))}
                 </tbody>

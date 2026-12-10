@@ -3,28 +3,34 @@ import { MemoryRouter } from "react-router-dom";
 import App from "./App";
 import { campusToday } from "./data/useCampusMenus";
 
-test("ranks reviewed menus from this week by average rating and review count", async () => {
+test.each([
+  ["2026-12-02T12:00:00+09:00", "2026-12-02", "점심", "11:00–14:30", "집계 중"],
+  ["2026-12-02T15:00:00+09:00", "2026-12-02", "점심", "11:00–14:30", "마감"],
+  ["2026-12-02T18:00:00+09:00", "2026-12-02", "저녁", "17:00–20:30", "집계 중"],
+  ["2026-12-02T09:00:00+09:00", "2026-12-01", "저녁", "17:00–20:30", "마감"],
+])("ranks only the current meal's reviews at %s", async (time, date, meal, hours, status) => {
   const originalFetch = global.fetch;
-  const clock = jest.spyOn(Date, "now").mockReturnValue(Date.parse("2026-12-02T12:00:00+09:00"));
+  const clock = jest.spyOn(Date, "now").mockReturnValue(Date.parse(time));
   const scroll = jest.spyOn(window, "scrollTo").mockImplementation(() => {});
   global.fetch = jest.fn(async () => ({
     ok: true,
     json: async () => [
-      { menuKey: "b", id: "2026-11-29-haksik-1", cafeteria: "한스델리", name: "비빔밥", average: 5, count: 2 },
-      { menuKey: "d", id: "2026-12-02-haksik-1", cafeteria: "한스델리", name: "돈까스", average: 5, count: 1 },
-      { menuKey: "f", id: null, cafeteria: "한스델리", name: "불고기", average: 4, count: 1 },
+      { menuKey: "b", id: `${date}-hyoam-1-1`, cafeteria: "한동라운지", name: "홍짬뽕", average: 4.5, count: 10, score: 4.25 },
+      { menuKey: "d", id: `${date}-haksik-3-0`, cafeteria: "H:plate", name: "등심돈까스", average: 4.7, count: 3, score: 4 },
     ],
   }));
 
   try {
     render(<MemoryRouter initialEntries={["/campus/ranking"]}><App /></MemoryRouter>);
-    const table = await screen.findByRole("table", { name: "이번 주 인기 메뉴" });
+    const table = await screen.findByRole("table", { name: `${meal} 인기 메뉴` });
     const links = within(table).getAllByRole("link");
-    expect(links.map((link) => link.textContent)).toEqual(["비빔밥", "돈까스"]);
-    expect(links[0]).toHaveAttribute("href", "/campus/menu/2026-11-29-haksik-1");
-    expect(within(links[0].closest("tr")).getByText("2개")).toBeInTheDocument();
-    expect(within(table).getByText("불고기")).toBeInTheDocument();
-    expect(global.fetch).toHaveBeenCalledWith("/api/ranking?week=2026-11-30", expect.anything());
+    expect(links.map((link) => link.textContent)).toEqual(["홍짬뽕", "등심돈까스"]);
+    expect(links[0]).toHaveAttribute("href", `/campus/menu/${date}-hyoam-1-1`);
+    expect(within(links[0].closest("tr")).getByText("10개")).toBeInTheDocument();
+    expect(within(links[0].closest("tr")).getByText("4.25")).toBeInTheDocument();
+    expect(screen.getByText(`${date.slice(5)} ${meal} · ${hours} 사이 작성된 리뷰 · ${status}`)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: meal === "점심" ? "저녁" : "점심" })).not.toBeInTheDocument();
+    expect(global.fetch).toHaveBeenCalledWith(`/api/ranking?date=${date}&meal=${meal}`, expect.anything());
   } finally {
     global.fetch = originalFetch;
     clock.mockRestore();
