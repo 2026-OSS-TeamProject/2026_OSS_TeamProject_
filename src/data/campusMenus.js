@@ -3,6 +3,23 @@ const studentCafeterias = [
   "든든한동", "든든한동", "든든한동", "H:plate", "Asian Market", "Han's Deli", "따스한동",
 ];
 
+// 매일 같은 메뉴는 날짜·끼니와 관계없이 한 메뉴로 묶어 리뷰를 계속 쌓는다.
+// 값이 null이면 그 식당의 모든 메뉴, 객체면 학교가 쓰는 이름 → 묶을 이름이다.
+const fixedMenus = {
+  "한동라운지": null,
+  "Han's Deli": { "찜닭": "찜닭", "순살찜닭": "찜닭" },
+  "Asian Market": { "라면": "라면", "마요덮밥": "마요덮밥" },
+  "H:plate": { "등심돈까스": "등심돈까스" },
+};
+function fixedMenuName(cafeteria, identity) {
+  if (!(cafeteria in fixedMenus)) return null;
+  const names = fixedMenus[cafeteria];
+  return names ? names[identity.replace(/\s/g, "")] ?? null : identity;
+}
+
+// 랭킹은 리뷰를 쓴 시각으로 끼니를 나눈다(한국 시간, 식당 운영 시간 + 식사 후 30분).
+const rankingWindows = { 점심: ["11:00", "14:30"], 저녁: ["17:00", "20:30"] };
+
 const menuUrl = "https://smart.handong.edu/api/service/menu";
 
 async function fetchCampusMenus(date, signal) {
@@ -59,8 +76,9 @@ function readMenu(entry, id, cafeteria, meal, isTray) {
   return choices.map((name, index) => {
     const kind = /세트|정식|\bset\b/i.test(name) || cafeteria === "학생식당" ? "set" : "single";
     const identity = name.normalize("NFC").replace(/\s+/g, " ").trim();
-    // 날짜별 표시 순서와 별도로, 같은 식당의 같은 단품에만 영구 식별자를 부여한다.
-    const menuKey = JSON.stringify(kind === "single" ? [cafeteria, identity] : [id, identity]);
+    // 날짜별 표시 순서와 별도로, 같은 식당의 같은 단품과 고정 메뉴에만 영구 식별자를 부여한다.
+    const fixedName = fixedMenuName(cafeteria, identity);
+    const menuKey = JSON.stringify(fixedName ? [cafeteria, fixedName] : kind === "single" ? [cafeteria, identity] : [id, identity]);
     return { id: `${id}-${index}`, cafeteria, meal, name, kind, menuKey, rice, ...(choices.length === 1 ? facts : {}) };
   });
 }
@@ -72,4 +90,4 @@ function menuNumber(value, unit) {
   return Number.isFinite(number) && number > 0 ? number : null;
 }
 
-module.exports = { meals, studentCafeterias, schoolMenuUrl: menuUrl, parseCampusMenus, fetchCampusMenus };
+module.exports = { meals, studentCafeterias, rankingWindows, schoolMenuUrl: menuUrl, parseCampusMenus, fetchCampusMenus };

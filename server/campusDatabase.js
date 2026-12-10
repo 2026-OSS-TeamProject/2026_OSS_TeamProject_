@@ -1,5 +1,6 @@
 const { Pool } = require("pg");
 const { createHash } = require("node:crypto");
+const { rankingWindows } = require("../src/data/campusMenus");
 
 let pool;
 function database() {
@@ -56,28 +57,30 @@ async function savedDay(date) {
   return result.rows[0]?.items;
 }
 
-async function weeklyRanking(week, db = database()) {
-  // 제공 횟수만큼 리뷰가 늘어나지 않도록 먼저 리뷰만 집계한다.
+// 그날 그 끼니에 나온 메뉴를, 그 끼니 시간 안에 작성된 리뷰만으로 순위를 매긴다.
+// 점수는 리뷰가 적을수록 3점 쪽으로 당기는 보정 평균 (별점 합 + 3×2) ÷ (리뷰 수 + 2)이다.
+async function mealRanking(date, meal, db = database()) {
+  const [start, end] = rankingWindows[meal];
   const result = await db.query(
-    `WITH weekly AS (
-       SELECT menu_key, avg(rating)::float8 AS average, count(*)::int AS count
-       FROM campus.review
-       WHERE created_at >= ($1::date::timestamp AT TIME ZONE 'Asia/Seoul')
-         AND created_at < (($1::date + 7)::timestamp AT TIME ZONE 'Asia/Seoul')
-       GROUP BY menu_key
+    `WITH served AS (
+       SELECT DISTINCT ON (menu_key) menu_key, display_id, details->>'meal' AS meal
+       FROM campus.offering
+       WHERE day=$1 AND (details->>'meal'=$2 OR details->>'meal' IS NULL)
+       ORDER BY menu_key, position, display_id
+     ), counted AS (
+       SELECT r.menu_key, count(*)::int AS count, avg(r.rating)::float8 AS average,
+              ((sum(r.rating) + 6)::float8 / (count(*) + 2)) AS score
+       FROM campus.review r JOIN served s USING (menu_key)
+       WHERE r.created_at >= (($1::date + $3::time) AT TIME ZONE 'Asia/Seoul')
+         AND r.created_at < (($1::date + $4::time) AT TIME ZONE 'Asia/Seoul')
+       GROUP BY r.menu_key
      )
-     SELECT w.menu_key AS "menuKey", m.name, m.cafeteria, w.average, w.count,
-            o.display_id AS id, o.details->>'meal' AS meal
-     FROM weekly w JOIN campus.menu m USING (menu_key)
-     LEFT JOIN LATERAL (
-       SELECT display_id, details FROM campus.offering
-       WHERE menu_key=w.menu_key
-       ORDER BY LEAST(day, $1::date + 6, (now() AT TIME ZONE 'Asia/Seoul')::date) DESC,
-                day, position, display_id
-       LIMIT 1
-     ) o ON true
-     ORDER BY w.average DESC, w.count DESC, w.menu_key`, [week]);
+     SELECT c.menu_key AS "menuKey", m.name, m.cafeteria, s.display_id AS id, s.meal,
+            c.count, c.average, c.score
+     FROM counted c JOIN served s USING (menu_key) JOIN campus.menu m USING (menu_key)
+     ORDER BY c.score DESC, c.count DESC, c.menu_key
+     LIMIT 5`, [date, meal, start, end]);
   return result.rows;
 }
 
-module.exports = { database, saveDay, savedDay, weeklyRanking };
+module.exports = { database, saveDay, savedDay, mealRanking };

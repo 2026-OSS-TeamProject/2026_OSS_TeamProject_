@@ -19,3 +19,21 @@ test("stores a tray per meal, rice as a meal detail and only reuses single dishe
   expect(dish(first, "Han's Deli", "순살찜닭").menuKey).toBe(dish(next, "Han's Deli", "순살찜닭").menuKey);
   expect(dish(first, "H:plate", "돈까스 세트").menuKey).not.toBe(dish(next, "H:plate", "돈까스 세트").menuKey);
 });
+
+test("keeps one menu for fixed menus across days and meals", () => {
+  const lounge = { menu_kor: "홍짬뽕\n세트A(짜장+홍짬뽕+탕수육)" };
+  const source = (deli) => ({
+    haksik: [null, null, null, { menu_kor: "등심돈까스\n치킨까스" }, { menu_kor: "라면\n찜닭" }, { menu_kor: deli }],
+    moms: [],
+    hyoam: [null, lounge, lounge],
+  });
+  const first = parseCampusMenus(source("찜닭"), "2026-12-03");
+  const next = parseCampusMenus(source("순살찜닭"), "2026-12-04");
+  const key = (menus, cafe, name, meal) => menus.find(m => m.cafeteria === cafe && m.name === name && (!meal || m.meal === meal)).menuKey;
+  const set = "세트A(짜장+홍짬뽕+탕수육)";
+  expect(key(first, "한동라운지", set, "점심")).toBe(key(next, "한동라운지", set, "저녁"));
+  expect(key(next, "Han's Deli", "순살찜닭")).toBe(key(first, "Han's Deli", "찜닭"));
+  expect(key(first, "Asian Market", "라면")).toBe(key(next, "Asian Market", "라면"));
+  expect(key(first, "H:plate", "등심돈까스")).toBe(key(next, "H:plate", "등심돈까스"));
+  expect(key(first, "Asian Market", "찜닭")).not.toBe(key(first, "Han's Deli", "찜닭"));
+});
