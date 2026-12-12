@@ -31,7 +31,13 @@ CREATE TABLE IF NOT EXISTS campus.review (
 );
 ALTER TABLE campus.review
   ADD COLUMN IF NOT EXISTS photo_bytes bytea,
-  ADD COLUMN IF NOT EXISTS photo_type text;
+  ADD COLUMN IF NOT EXISTS photo_type text,
+  ADD COLUMN IF NOT EXISTS author_key text,
+  ADD COLUMN IF NOT EXISTS offering_day date,
+  ADD COLUMN IF NOT EXISTS offering_id text;
+-- 기존 리뷰는 익명으로 유지한다. 식단 재동기화로 원래 항목이 사라져도 리뷰는 남긴다.
+CREATE INDEX IF NOT EXISTS review_author_time_idx ON campus.review(author_key, created_at DESC, request_id)
+  WHERE author_key IS NOT NULL;
 CREATE INDEX IF NOT EXISTS review_menu_time_idx ON campus.review(menu_key, created_at DESC);
 CREATE INDEX IF NOT EXISTS review_created_at_idx ON campus.review(created_at);
 

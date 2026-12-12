@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigationType, useOutletContext, useParams } from "react-router-dom";
 import { LuArrowLeft } from "react-icons/lu";
 import CampusReviewForm from "../components/CampusReviewForm";
+import CampusReviewActions from "../components/CampusReviewActions";
 import CampusReviewPhoto from "../components/CampusReviewPhoto";
 import LoungeNutrition from "../components/LoungeNutrition";
 import { menuFacts } from "../data/campusDining";
@@ -47,6 +48,9 @@ export default function CampusMenuDetail() {
   const savedReviews = byMenu ? byMenu.get(menuId) : lastSave?.menuId === menuId && lastSave.reviews;
   const listedReviews = showSampleReviews ? sampleReviewsFor(menuIndex) : savedReviews || [];
   const reviews = draft ? [draft, ...listedReviews] : listedReviews;
+  function refreshReviews(rows) {
+    setLastSave(previous => ({ menuId, reviews: rows, revision: (previous?.revision ?? 0) + 1 }));
+  }
   const dialog = useRef(null);
   const openedEntry = useRef(null);
   useEffect(() => {
@@ -88,13 +92,17 @@ export default function CampusMenuDetail() {
               {showSampleReviews && <p className={styles.description}>샘플 리뷰 · 화면 확인용 예시</p>}
               {reviews.length > 0 ? (
                 <ul className={styles.reviewList}>
-                  {reviews.map(({ rating, text, mine, photo, photoId, createdAt }, index) => (
-                    <li key={index}>
+                  {reviews.map(({ id, rating, text, mine, photo, photoId, createdAt }, index) => (
+                    <li key={id ?? index}>
                       <span className={styles.menuRating} aria-label={`별점 5점 만점에 ${rating}점`}>★ {rating.toFixed(1)}</span>
                       {mine && <span className={styles.ownReview}>내 리뷰</span>}
                       {reviewTime(createdAt) && <time className={styles.reviewTime} dateTime={createdAt}>{reviewTime(createdAt)}</time>}
                       {text && <p>{text}</p>}
                       {(photo || photoId) && <CampusReviewPhoto photo={photo} photoId={photoId} />}
+                      {!showSampleReviews && id && (
+                        <CampusReviewActions menu={menu} review={reviews[index]} onChange={next =>
+                          refreshReviews(next ? reviews.map(row => row.id === id ? next : row) : reviews.filter(row => row.id !== id))} />
+                      )}
                     </li>
                   ))}
                 </ul>
@@ -106,8 +114,7 @@ export default function CampusMenuDetail() {
               menu={menu}
               draft={draft}
               preview={showSampleReviews}
-              onSave={showSampleReviews ? (review) => saveDraft(menu, review) : (review) =>
-                setLastSave(previous => ({ menuId, reviews: [review, ...reviews], revision: (previous?.revision ?? 0) + 1 }))}
+              onSave={showSampleReviews ? (review) => saveDraft(menu, review) : (review) => refreshReviews([review, ...reviews])}
             />
           </>
         ) : <p className={styles.empty} role="status">{status}</p>}
