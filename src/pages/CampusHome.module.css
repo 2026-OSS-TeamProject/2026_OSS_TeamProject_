@@ -182,16 +182,17 @@
 .weatherNow { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; margin: 6px 0 0; }
 .weatherNow strong { font-size: 48px; font-weight: 300; line-height: 1.05; font-variant-numeric: tabular-nums; }
 .weatherNow span { font-size: 13px; font-weight: 500; opacity: var(--dim); font-variant-numeric: tabular-nums; }
+.weatherForecast { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
+.weatherForecast:has(.weatherHours) { margin-top: 14px; padding-top: 10px; border-top: 2px solid rgba(255, 255, 255, .18); }
 .weatherHours {
-  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin: 14px 0 0; padding: 12px 0 0;
-  border-top: 2px solid rgba(255, 255, 255, .18); list-style: none; text-align: center;
+  display: grid; flex: 1; min-width: 0; grid-template-columns: repeat(5, minmax(0, 1fr));
+  margin: 0; padding: 0; list-style: none; text-align: center;
 }
 .weatherHours li { display: grid; justify-items: center; gap: 4px; }
 .weatherHours span { font-size: 12px; font-weight: 600; opacity: var(--dim); }
-.weatherHours img { display: block; width: 34px; height: 34px; }
+.weatherHours img { display: block; width: 34px; max-width: 100%; height: 34px; }
 .weatherHours strong { font-size: 14px; font-weight: 500; font-variant-numeric: tabular-nums; }
-.weatherMeta { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 12px; }
-.weatherSource { margin: 0; font-size: 12px; opacity: var(--dim); font-variant-numeric: tabular-nums; }
+.weatherSource { margin: 8px 0 0; font-size: 11px; opacity: var(--dim); font-variant-numeric: tabular-nums; }
 .weatherPause {
   display: grid; place-items: center; flex: none; width: 26px; height: 26px; padding: 0;
   border: 0; border-radius: 50%; color: #fff; background: rgba(255, 255, 255, .16); font-size: 13px; cursor: pointer;
@@ -203,7 +204,6 @@
 .weather .weatherPick { margin-top: 14px; padding: 11px 13px; border-color: rgba(255, 255, 255, .12); border-radius: 12px; color: #fff; background: rgba(255, 255, 255, .08); }
 .weather .weatherPick:hover { border-color: rgba(255, 255, 255, .4); background: rgba(255, 255, 255, .12); }
 .weather .weatherPick :is(small, svg) { color: inherit; opacity: var(--dim); }
-.weather .weatherPick span span { color: inherit; }
 @media print {
   .weather { color: var(--ink); background: none; border: 1px solid var(--line); }
   .weather :is(.weatherIcon, .weatherHours) img { filter: none; }
@@ -215,10 +215,9 @@
 }
 .weatherPick:hover { border-color: var(--muted); }
 .weatherPick:hover strong, .guideLink:hover strong { text-decoration: underline; text-underline-offset: 3px; }
-.weatherPick small, .weatherPick strong, .weatherPick span span, .guideLink small { display: block; }
-.weatherPick small, .weatherPick span span, .guideLink small { color: var(--muted); font-size: 13px; }
-.weatherPick strong { font-size: 15px; font-weight: 400; }
-.weatherPick span span { color: var(--ink); font-size: 14px; font-weight: 500; }
+.weatherPick small, .weatherPick strong, .guideLink small { display: block; }
+.weatherPick small, .guideLink small { color: var(--muted); font-size: 13px; }
+.weatherPick strong { margin: 2px 0; font-size: 16px; font-weight: 700; overflow-wrap: anywhere; }
 .guideLink strong { color: var(--chestnut); font-size: 15px; font-weight: 500; }
 .weatherPick svg, .guideLink svg { flex: none; color: var(--muted); font-size: 18px; }
 .guideLink { display: flex; align-items: center; gap: 10px; padding: 12px 4px; border-bottom: 1px solid var(--line); }

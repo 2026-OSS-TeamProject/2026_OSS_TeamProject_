@@ -5,7 +5,7 @@ import CampusWeather from "./CampusWeather";
 const originalFetch = global.fetch;
 const menus = [
   { id: "cold", name: "냉면", cafeteria: "맘스키친" },
-  { id: "warm", name: "점심 식단", components: ["미역국", "쌀밥"], cafeteria: "든든한동" },
+  { id: "warm", name: "점심 식단", components: ["미역국", "쌀밥"], cafeteria: "든든한동", meal: "점심" },
 ];
 
 function card(time = "12:00", meals = menus) {
@@ -28,8 +28,8 @@ test.each([
   expect(await screen.findByText(label)).toBeVisible();
   const recommendation = screen.getByRole("link", { name: /따뜻한 메뉴 추천/ });
   expect(recommendation).toHaveAttribute("href", "/campus/menu/warm?date=2026-12-08");
-  expect(recommendation).toHaveTextContent("미역국 · 점심 식단");
-  expect(recommendation).toHaveTextContent("강수가 관측됐어요.");
+  expect(within(recommendation).getByText("미역국", { selector: "strong" })).toBeVisible();
+  expect(recommendation).toHaveTextContent(`든든한동 · 점심 | 현재 ${label}`);
   expect(screen.getByRole("region")).toHaveAttribute("data-sky", label);
 });
 
@@ -45,7 +45,7 @@ test("updates day and night from the campus clock and refreshes the weather at :
   const coldRecommendation = screen.getByRole("link");
   expect(coldRecommendation).toHaveAttribute("href", "/campus/menu/cold?date=2026-12-08");
   expect(coldRecommendation).toHaveTextContent("냉면");
-  expect(coldRecommendation).toHaveTextContent("기온이 18°C를 넘어요.");
+  expect(coldRecommendation).toHaveTextContent("맘스키친 | 현재 19°");
   rerender(card("06:00"));
   expect(section).not.toHaveAttribute("data-night");
   rerender(card("06:44", []));
@@ -56,7 +56,7 @@ test("updates day and night from the campus clock and refreshes the weather at :
   rerender(card("06:45"));
   expect(await screen.findByText("흐림")).toBeVisible();
   expect(screen.getByRole("link")).toHaveTextContent("따뜻한 메뉴 추천");
-  expect(screen.getByRole("link")).toHaveTextContent("기온이 18°C 이하예요.");
+  expect(screen.getByRole("link")).toHaveTextContent("든든한동 · 점심 | 현재 18°");
   expect(global.fetch).toHaveBeenCalledTimes(2);
   rerender(card("17:59"));
   await screen.findByText("맑음");
