@@ -111,24 +111,23 @@ export default function CampusWeather({ menus, search, time }) {
         <strong>{Math.round(temperature)}°</strong>
         {Number.isFinite(high) && Number.isFinite(low) && <span>최고 {Math.round(high)}° · 최저 {Math.round(low)}°</span>}
       </p>
-      {hourly.length > 0 && (
-        <ol className={styles.weatherHours} aria-label="시간대별 날씨">
-          <li><span>지금</span><WeatherIcon name={iconName(sky, pty, night)} look={look} paused={paused} alt={label ?? ""} /><strong>{Math.round(temperature)}°</strong></li>
-          {hourly.map(item => {
-            const itemHour = Number(item.time.slice(0, 2));
-            const itemNight = itemHour < 6 || itemHour >= 18;
-            return (
-              <li key={item.time}>
-                <span>{itemHour}시</span>
-                <WeatherIcon name={iconName(item.sky, item.pty, itemNight)} look={look} paused={paused} alt={item.pty ? hourLabels[item.pty] ?? "" : skyLabels[item.sky] ?? ""} />
-                <strong>{Math.round(item.temperature)}°</strong>
-              </li>
-            );
-          })}
-        </ol>
-      )}
-      <div className={styles.weatherMeta}>
-        <p className={styles.weatherSource}>기상청{observationTime(weather)}</p>
+      <div className={styles.weatherForecast}>
+        {hourly.length > 0 && (
+          <ol className={styles.weatherHours} aria-label="시간대별 날씨">
+            <li><span>지금</span><WeatherIcon name={iconName(sky, pty, night)} look={look} paused={paused} alt={label ?? ""} /><strong>{Math.round(temperature)}°</strong></li>
+            {hourly.map(item => {
+              const itemHour = Number(item.time.slice(0, 2));
+              const itemNight = itemHour < 6 || itemHour >= 18;
+              return (
+                <li key={item.time}>
+                  <span>{itemHour}시</span>
+                  <WeatherIcon name={iconName(item.sky, item.pty, itemNight)} look={look} paused={paused} alt={item.pty ? hourLabels[item.pty] ?? "" : skyLabels[item.sky] ?? ""} />
+                  <strong>{Math.round(item.temperature)}°</strong>
+                </li>
+              );
+            })}
+          </ol>
+        )}
         {/* 날씨 그림이 계속 움직이므로 멈출 수 있는 버튼을 둔다(움직임 줄이기 설정에서는 숨김). */}
         {label && (
           <button type="button" className={styles.weatherPause} onClick={() => setPaused(value => !value)}
@@ -137,6 +136,7 @@ export default function CampusWeather({ menus, search, time }) {
           </button>
         )}
       </div>
+      <p className={styles.weatherSource}>기상청{observationTime(weather)}</p>
       {pick && (
         <Link className={styles.weatherPick} to={`/campus/menu/${pick.id}${search}`}>
           <span>
