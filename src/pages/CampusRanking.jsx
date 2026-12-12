@@ -7,6 +7,7 @@ import { sampleReviewsFor } from "../data/useCampusReviews";
 import styles from "./CampusHome.module.css";
 
 const score = (total, count) => (total + 6) / (count + 2);
+const refreshInterval = 10 * 60 * 1000;
 
 // 실시간 집계: 지금 시간대의 끼니만 보여 준다. 점심 시간 전에는 전날 저녁, 저녁 시간 전에는 오늘 점심 결과다.
 function defaultRanking(now) {
@@ -64,10 +65,17 @@ async function previewRanking(date, meal, drafts, signal) {
 export default function CampusRanking() {
   const { search } = useLocation();
   const { draftReviews, reviewPreview } = useOutletContext();
+  const [refresh, setRefresh] = useState(0);
   const now = new Date(Date.now());
   const { date, meal } = defaultRanking(now);
   const [start, end] = rankingWindows[meal];
   const [result, setResult] = useState(null);
+
+  // 열어 둔 동안 10분마다 지금 시각의 끼니를 다시 계산하고 랭킹을 새로 불러온다.
+  useEffect(() => {
+    const timer = setInterval(() => setRefresh(count => count + 1), refreshInterval);
+    return () => clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -84,7 +92,7 @@ export default function CampusRanking() {
     }
     load().then(update).catch(() => update({ rows: [], message: "랭킹을 불러올 수 없어요." }));
     return () => controller.abort();
-  }, [date, meal, draftReviews, reviewPreview]);
+  }, [date, meal, draftReviews, reviewPreview, refresh]);
 
   const current = result?.date === date && result.meal === meal && result.reviewPreview === reviewPreview ? result : null;
   const message = current ? current.message || "이 시간에 작성된 리뷰가 없어요." : "리뷰를 불러오는 중이에요.";

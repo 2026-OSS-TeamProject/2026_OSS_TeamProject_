@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import App from "./App";
 import { campusToday } from "./data/useCampusMenus";
@@ -34,6 +34,36 @@ test.each([
   } finally {
     global.fetch = originalFetch;
     clock.mockRestore();
+    scroll.mockRestore();
+  }
+});
+
+test("refreshes the ranking every 10 minutes and moves to dinner after 17:00", async () => {
+  const originalFetch = global.fetch;
+  jest.useFakeTimers("modern");
+  jest.setSystemTime(Date.parse("2026-12-02T16:55:00+09:00"));
+  const scroll = jest.spyOn(window, "scrollTo").mockImplementation(() => {});
+  global.fetch = jest.fn(async (url) => ({
+    ok: true,
+    json: async () => !String(url).startsWith("/api/ranking") ? [] : url.includes("저녁")
+      ? [{ menuKey: "n", id: "2026-12-02-hyoam-2-0", cafeteria: "한동라운지", name: "닭강정", average: 4, count: 2, score: 3.5 }]
+      : [{ menuKey: "b", id: "2026-12-02-hyoam-1-1", cafeteria: "한동라운지", name: "홍짬뽕", average: 4.5, count: 10, score: 4.25 }],
+  }));
+  const rankingCalls = () => global.fetch.mock.calls.map(([url]) => url).filter(url => String(url).startsWith("/api/ranking"));
+
+  try {
+    render(<MemoryRouter initialEntries={["/campus/ranking"]}><App /></MemoryRouter>);
+    expect(await screen.findByRole("link", { name: "홍짬뽕" })).toBeInTheDocument();
+    expect(rankingCalls()).toEqual(["/api/ranking?date=2026-12-02&meal=점심"]);
+
+    act(() => { jest.advanceTimersByTime(10 * 60 * 1000); });
+    const table = await screen.findByRole("table", { name: "저녁 인기 메뉴" });
+    expect(await within(table).findByRole("link", { name: "닭강정" })).toBeInTheDocument();
+    expect(screen.getByText("12-02 저녁 · 17:00–20:30 사이 작성된 리뷰 · 집계 중")).toBeInTheDocument();
+    expect(rankingCalls()).toEqual(["/api/ranking?date=2026-12-02&meal=점심", "/api/ranking?date=2026-12-02&meal=저녁"]);
+  } finally {
+    jest.useRealTimers();
+    global.fetch = originalFetch;
     scroll.mockRestore();
   }
 });
