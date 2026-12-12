@@ -65,12 +65,13 @@ test("Google callback issues a session that survives another request and clears 
     hd: "handong.ac.kr",
   };
   let claims = schoolClaims;
+  let challengeForLogin = authorize.searchParams.get("code_challenge");
   const google = t.mock.method(global, "fetch", async (url, options) => {
     assert.equal(url, "https://oauth2.googleapis.com/token");
     assert.equal(options.body.get("code"), "test-code");
     assert.equal(options.body.get("redirect_uri"), authorize.searchParams.get("redirect_uri"));
     const challenge = createHash("sha256").update(options.body.get("code_verifier")).digest("base64url");
-    assert.equal(challenge, authorize.searchParams.get("code_challenge"));
+    assert.equal(challenge, challengeForLogin);
     const payload = Buffer.from(JSON.stringify(claims)).toString("base64url");
     return Response.json({ id_token: `e30.${payload}.test-signature` });
   });
@@ -117,6 +118,15 @@ test("Google callback issues a session that survives another request and clears 
   const profile = await request(base, { headers: { cookie: session } });
   assert.equal(profile.headers.get("cache-control"), "no-store");
   assert.deepEqual(await profile.json(), { enabled: true, user: { id: "google-user" } });
+
+  const fromReviews = await request(`${base}?action=login&returnTo=reviews`, { redirect: "manual" });
+  const params = new URL(fromReviews.headers.get("location")).searchParams;
+  challengeForLogin = params.get("code_challenge");
+  claims = { ...schoolClaims, nonce: params.get("nonce") };
+  const back = await request(callback + params.get("state"), {
+    headers: { cookie: fromReviews.headers.get("set-cookie").split(";")[0] }, redirect: "manual",
+  });
+  assert.equal(back.headers.get("location"), "/campus/reviews");
 
   const legacyPayload = Buffer.from(JSON.stringify({
     user: { id: "personal-user", name: "개인 계정" },

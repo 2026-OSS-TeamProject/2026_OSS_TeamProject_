@@ -1,26 +1,44 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
 import styles from "../pages/CampusHome.module.css";
 
-export default function CampusAccount() {
-  const { search } = useLocation();
+export function useCampusAccount() {
+  const [account, setAccount] = useState();
+  const pending = useRef(null);
+  const onSignedOut = useCallback(() => {
+    pending.current?.abort();
+    setAccount({ enabled: true, user: null });
+  }, []);
+
+  useEffect(() => {
+    function refresh() {
+      pending.current?.abort();
+      pending.current = new AbortController();
+      const { signal } = pending.current;
+      fetch("/api/auth", { signal })
+        .then((response) => response.ok ? response.json() : null)
+        .then((data) => { if (!signal.aborted) setAccount(data); })
+        .catch(() => { if (!signal.aborted) setAccount(null); });
+    }
+    refresh();
+    window.addEventListener("focus", refresh);
+    return () => {
+      pending.current?.abort();
+      window.removeEventListener("focus", refresh);
+    };
+  }, []);
+
+  return { account, onSignedOut };
+}
+
+export default function CampusAccount({ account, onSignedOut }) {
+  const { pathname, search } = useLocation();
   const authStatus = new URLSearchParams(search).get("auth");
   const schoolRequired = authStatus === "school-required";
   const loginFailed = schoolRequired || authStatus === "failed";
-  const [account, setAccount] = useState(null);
   const [loggingOut, setLoggingOut] = useState(false);
   const [logoutFailed, setLogoutFailed] = useState(false);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    fetch("/api/auth", { signal: controller.signal })
-      .then((response) => response.ok ? response.json() : null)
-      .then((data) => {
-        if (!controller.signal.aborted) setAccount(data);
-      })
-      .catch(() => {});
-    return () => controller.abort();
-  }, []);
+  const loginUrl = pathname === "/campus/reviews" ? "/api/auth?action=login&returnTo=reviews" : "/api/auth?action=login";
 
   async function logout() {
     setLoggingOut(true);
@@ -28,7 +46,7 @@ export default function CampusAccount() {
     try {
       const response = await fetch("/api/auth?action=logout", { method: "POST" });
       if (!response.ok) throw new Error("로그아웃 실패");
-      setAccount({ enabled: true, user: null });
+      onSignedOut();
     } catch {
       setLogoutFailed(true);
     } finally {
@@ -46,7 +64,7 @@ export default function CampusAccount() {
         <span>학교 계정 인증 완료</span>
         <button type="button" onClick={logout} disabled={loggingOut}>로그아웃</button>
       </>}
-      {account?.enabled === true && !account.user && <a href="/api/auth?action=login">학교 계정 로그인</a>}
+      {account?.enabled === true && !account.user && <a href={loginUrl}>학교 계정 로그인</a>}
       {loginFailed && !account?.user && (
         <span role="alert">{schoolRequired ? "@handong.ac.kr 학교 계정으로 로그인해 주세요." : "로그인에 실패했어요."}</span>
       )}

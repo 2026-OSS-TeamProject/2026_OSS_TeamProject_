@@ -33,7 +33,8 @@ export default function CampusMenuDetail() {
   const { menuId } = useParams();
   const { search, state, key } = useLocation();
   const navigationType = useNavigationType();
-  const { draftReviews, saveDraft, reviewPreview: showSampleReviews } = useOutletContext();
+  const { draftReviews, saveDraft, reviewPreview: showSampleReviews, account, onSignedOut } = useOutletContext();
+  const accountId = account?.user?.id;
   const date = menuId.slice(0, 10);
   const hasDate = validDate(date);
   const result = useCampusMenus(hasDate ? date : null);
@@ -42,9 +43,9 @@ export default function CampusMenuDetail() {
   const facts = menu ? menuFacts(menu) : "";
   const backParams = new URLSearchParams(search);
   const [lastSave, setLastSave] = useState(null);
-  const { byMenu, status: reviewStatus } = useCampusReviews(!showSampleReviews && !!menu, date, lastSave?.revision);
+  const { byMenu, status: reviewStatus } = useCampusReviews(!showSampleReviews && !!menu, date, lastSave?.revision, accountId);
   const draft = showSampleReviews ? draftReviews[menuId] : undefined;
-  const savedReviews = byMenu ? byMenu.get(menuId) : lastSave?.menuId === menuId && lastSave.reviews;
+  const savedReviews = byMenu ? byMenu.get(menuId) : lastSave?.menuId === menuId && lastSave.accountId === accountId && lastSave.reviews;
   const listedReviews = showSampleReviews ? sampleReviewsFor(menuIndex) : savedReviews || [];
   const reviews = draft ? [draft, ...listedReviews] : listedReviews;
   const dialog = useRef(null);
@@ -91,7 +92,7 @@ export default function CampusMenuDetail() {
                   {reviews.map(({ rating, text, mine, photo, photoId, createdAt }, index) => (
                     <li key={index}>
                       <span className={styles.menuRating} aria-label={`별점 5점 만점에 ${rating}점`}>★ {rating.toFixed(1)}</span>
-                      {mine && <span className={styles.ownReview}>내 리뷰</span>}
+                      {mine && (showSampleReviews || accountId) && <span className={styles.ownReview}>내 리뷰</span>}
                       {reviewTime(createdAt) && <time className={styles.reviewTime} dateTime={createdAt}>{reviewTime(createdAt)}</time>}
                       {text && <p>{text}</p>}
                       {(photo || photoId) && <CampusReviewPhoto photo={photo} photoId={photoId} />}
@@ -106,8 +107,10 @@ export default function CampusMenuDetail() {
               menu={menu}
               draft={draft}
               preview={showSampleReviews}
+              account={account}
+              onSignedOut={onSignedOut}
               onSave={showSampleReviews ? (review) => saveDraft(menu, review) : (review) =>
-                setLastSave(previous => ({ menuId, reviews: [review, ...reviews], revision: (previous?.revision ?? 0) + 1 }))}
+                setLastSave(previous => ({ menuId, accountId, reviews: [review, ...reviews], revision: (previous?.revision ?? 0) + 1 }))}
             />
           </>
         ) : <p className={styles.empty} role="status">{status}</p>}

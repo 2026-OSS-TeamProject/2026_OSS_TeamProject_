@@ -1,5 +1,7 @@
+const { createHash } = require("node:crypto");
 const { database } = require("../server/campusDatabase");
 const { validDay } = require("../server/schoolMenus");
+const { schoolAuthConfig, schoolUser } = require("../server/schoolSession");
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const maxPhotoBytes = 3 * 1024 * 1024;
@@ -19,7 +21,25 @@ function readPhoto(base64) {
 module.exports = async (req, res) => {
   res.setHeader("Cache-Control", "no-store");
   try {
+    const config = schoolAuthConfig();
+    const user = schoolUser(req, config);
+    // 작성자는 서버에서 확인한 학교 세션으로만 결정한다. 세션 서명 키가 바뀌어도 같은 계정이다.
+    const authorKey = user ? createHash("sha256").update(`campus:google:${user.id}`).digest("hex") : null;
     if (req.method === "GET") {
+      if (req.query.mine !== undefined) {
+        if (req.query.mine !== "1" || req.query.date !== undefined || req.query.photo !== undefined) return res.status(400).end();
+        if (!authorKey) return res.status(401).json({ error: "학교 계정으로 로그인해 주세요." });
+        // 같은 단품이 여러 날 제공돼도 작성 당시의 식단에만 연결한다.
+        const result = await database().query(
+          `SELECT r.request_id AS id, r.rating, r.review_text AS text, r.created_at AS "createdAt",
+             CASE WHEN r.photo_type IS NOT NULL THEN r.request_id END AS "photoId",
+             json_build_object('id', o.display_id, 'name', m.name, 'cafeteria', m.cafeteria,
+                               'date', r.offering_day) AS menu
+           FROM campus.review r JOIN campus.menu m ON m.menu_key = r.menu_key
+           LEFT JOIN campus.offering o ON o.day = r.offering_day AND o.display_id = r.offering_id AND o.menu_key = r.menu_key
+           WHERE r.author_key = $1 ORDER BY r.created_at DESC, r.request_id`, [authorKey]);
+        return res.json(result.rows);
+      }
       if (req.query.photo !== undefined) {
         const id = req.query.photo;
         if (typeof id !== "string" || !uuid.test(id)) return res.status(400).end();
@@ -33,36 +53,67 @@ module.exports = async (req, res) => {
       if (!validDay(req.query.date)) return res.status(400).end();
       const result = await database().query(
         `SELECT o.display_id AS product_id, r.rating, r.review_text, r.created_at,
+           COALESCE(r.author_key = $2, false) AS mine,
            CASE WHEN r.photo_type IS NOT NULL THEN r.request_id END AS photo_id
          FROM campus.offering o JOIN campus.review r USING (menu_key)
-         WHERE o.day=$1 ORDER BY r.created_at DESC,r.request_id`, [req.query.date]);
+         WHERE o.day=$1 ORDER BY r.created_at DESC,r.request_id`, [req.query.date, authorKey]);
       return res.json(result.rows);
     }
-    if (req.method !== "POST") return res.status(405).setHeader("Allow", "GET, POST").end();
-    const { date, menuId, menuKey, rating, text, requestId, photoBase64 } = req.body || {};
-    if (!validDay(date) || typeof menuId !== "string" || typeof menuKey !== "string" ||
+    if (!["POST", "PATCH", "DELETE"].includes(req.method)) {
+      res.setHeader("Allow", "GET, POST, PATCH, DELETE");
+      return res.status(405).end();
+    }
+    const creating = req.method === "POST";
+    if (!authorKey && (!creating || req.body?.requireAccount)) {
+      return res.status(401).json({ error: "학교 계정 로그인 시간이 끝났어요. 다시 로그인해 주세요." });
+    }
+    if (authorKey && req.headers.origin !== config.origin.origin) return res.status(403).end();
+    const { date, menuId, menuKey, rating, text, photoBase64 } = req.body || {};
+    const requestId = creating ? req.body?.requestId : req.query.id;
+    if (typeof requestId !== "string" || !uuid.test(requestId)) {
+      return res.status(400).json({ error: "리뷰를 확인해 주세요." });
+    }
+    // 작성자 확인과 변경을 한 쿼리로 처리하고 다른 계정의 리뷰 존재 여부는 알리지 않는다.
+    const missing = () => res.status(404).json({ error: "내 리뷰를 찾을 수 없어요. 목록을 새로고침해 주세요." });
+    if (req.method === "DELETE") {
+      const removed = await database().query(
+        "DELETE FROM campus.review WHERE request_id=$1 AND author_key=$2", [requestId, authorKey]);
+      return removed.rowCount ? res.status(204).end() : missing();
+    }
+    if ((creating && (!validDay(date) || typeof menuId !== "string" || typeof menuKey !== "string")) ||
         !Number.isInteger(rating) || rating < 1 || rating > 5 ||
-        typeof text !== "string" || !text.trim() || text.trim().length > 500 ||
-        typeof requestId !== "string" || !uuid.test(requestId)) {
+        typeof text !== "string" || !text.trim() || text.trim().length > 500) {
       return res.status(400).json({ error: "메뉴와 별점, 리뷰 내용을 확인해 주세요." });
     }
     const photo = readPhoto(photoBase64);
-    if (photoBase64 !== undefined && !photo) {
+    if (photoBase64 !== undefined && !photo && (creating || photoBase64 !== null)) {
       return res.status(400).json({ error: "3MB 이하의 JPG, PNG, WebP 사진을 선택해 주세요." });
     }
-    // 표시 순서가 바뀐 이전 탭에서 다른 메뉴에 리뷰를 쓰지 않도록 두 식별자를 함께 확인한다.
     const db = database();
+    if (!creating) {
+      // 사진 필드를 생략하면 유지하고 null이면 제거한다. 식단과 최초 작성 시각은 그대로 둔다.
+      const updated = await db.query(
+        `UPDATE campus.review SET rating=$3, review_text=$4,
+           photo_bytes=CASE WHEN $5 THEN $6 ELSE photo_bytes END,
+           photo_type=CASE WHEN $5 THEN $7 ELSE photo_type END
+         WHERE request_id=$1 AND author_key=$2`,
+        [requestId, authorKey, rating, text.trim(), photoBase64 !== undefined, photo?.bytes ?? null, photo?.type ?? null]);
+      return updated.rowCount ? res.json({ saved: true }) : missing();
+    }
+    // 표시 순서가 바뀐 이전 탭에서 다른 메뉴에 리뷰를 쓰지 않도록 두 식별자를 함께 확인한다.
     const written = await db.query(
-      `INSERT INTO campus.review (request_id, menu_key, rating, review_text, photo_bytes, photo_type)
-       SELECT $1,o.menu_key,$2,$3,$7,$8 FROM campus.offering o
+      `INSERT INTO campus.review (request_id, menu_key, rating, review_text, photo_bytes, photo_type,
+                                 author_key, offering_day, offering_id)
+       SELECT $1,o.menu_key,$2,$3,$7,$8,$9,o.day,o.display_id FROM campus.offering o
        WHERE o.day=$4 AND o.display_id=$5 AND o.menu_key=$6
        ON CONFLICT (request_id) DO NOTHING RETURNING request_id`,
-      [requestId, rating, text.trim(), date, menuId, menuKey, photo?.bytes ?? null, photo?.type ?? null]);
+      [requestId, rating, text.trim(), date, menuId, menuKey, photo?.bytes ?? null, photo?.type ?? null, authorKey]);
     if (written.rowCount) return res.status(201).json({ saved: true });
     const retry = await db.query(
       `SELECT 1 FROM campus.review WHERE request_id=$1 AND menu_key=$2 AND rating=$3 AND review_text=$4
-       AND photo_bytes IS NOT DISTINCT FROM $5`,
-      [requestId, menuKey, rating, text.trim(), photo?.bytes ?? null]);
+       AND photo_bytes IS NOT DISTINCT FROM $5 AND author_key IS NOT DISTINCT FROM $6
+       AND offering_day=$7 AND offering_id=$8`,
+      [requestId, menuKey, rating, text.trim(), photo?.bytes ?? null, authorKey, date, menuId]);
     return retry.rowCount ? res.json({ saved: true }) : res.status(409).json({ error: "식단을 다시 확인해 주세요." });
   } catch {
     return res.status(503).json({ error: "현재 리뷰 저장소에 연결할 수 없어요." });

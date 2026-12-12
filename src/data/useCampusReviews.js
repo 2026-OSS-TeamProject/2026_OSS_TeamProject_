@@ -19,7 +19,7 @@ export function sampleReviewsFor(index) {
   }));
 }
 
-export default function useCampusReviews(enabled, date, revision = 0) {
+export default function useCampusReviews(enabled, date, revision = 0, accountId = null) {
   const [result, setResult] = useState(null);
   const baseUrl = process.env.REACT_APP_BASE_URL?.replace(/\/+$/, "");
 
@@ -45,20 +45,20 @@ export default function useCampusReviews(enabled, date, revision = 0) {
       if (controller.signal.aborted) return;
 
       const byMenu = new Map();
-      for (const { product_id: menuId, rating, review_text: text, photo_id: photoId, created_at: createdAt } of reviews.filter(Boolean)) {
+      for (const { product_id: menuId, rating, review_text: text, photo_id: photoId, created_at: createdAt, mine } of reviews.filter(Boolean)) {
         if (typeof menuId !== "string" || !Number.isInteger(rating) || rating < 1 || rating > 5) continue;
         if (!byMenu.has(menuId)) byMenu.set(menuId, []);
-        byMenu.get(menuId).push({ rating, text: typeof text === "string" ? text.trim() : "", photoId, createdAt });
+        byMenu.get(menuId).push({ rating, text: typeof text === "string" ? text.trim() : "", photoId, createdAt, mine: mine === true });
       }
-      setResult({ date, revision, byMenu, status: "ready" });
+      setResult({ date, revision, accountId, byMenu, status: "ready" });
     }
 
     loadReviews().catch(() => {
-      if (!controller.signal.aborted) setResult({ date, revision, byMenu: null, status: "error" });
+      if (!controller.signal.aborted) setResult({ date, revision, accountId, byMenu: null, status: "error" });
     });
     return () => controller.abort();
-  }, [baseUrl, enabled, date, revision]);
+  }, [baseUrl, enabled, date, revision, accountId]);
 
-  return enabled && result && result.date === date && result.revision === revision
+  return enabled && result && result.date === date && result.revision === revision && result.accountId === accountId
     ? result : { byMenu: null, status: "loading" };
 }
