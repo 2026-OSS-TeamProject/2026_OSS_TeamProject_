@@ -87,7 +87,7 @@ export default function CampusWeather({ menus, search, time }) {
   const tone = temperature <= 10 ? "cool" : temperature >= 25 ? "warm" : "mild";
   const warm = temperature <= 18 || Boolean(precipitation);
   const keyword = warm ? /국(?!수)|전골|찌개|온반|우동|라면|죽|짬뽕/ : /냉면|막국수|샐러드|냉모밀/;
-  const reason = precipitation ? "강수가 관측됐어요." : warm ? "기온이 18°C 이하예요." : "기온이 18°C를 넘어요.";
+  const recommendationWeather = precipitation ? `현재 ${precipitation}` : `현재 ${Math.round(temperature)}°`;
   let pick;
   let dish;
   for (const menu of menus) {
@@ -141,9 +141,8 @@ export default function CampusWeather({ menus, search, time }) {
         <Link className={styles.weatherPick} to={`/campus/menu/${pick.id}${search}`}>
           <span>
             <small>{warm ? "따뜻한 메뉴 추천" : "가볍게 먹기 좋은 메뉴"}</small>
-            <strong>{dish === pick.name ? dish : `${dish} · ${pick.name}`}</strong>
-            <small>{reason}</small>
-            <span>{pick.cafeteria}</span>
+            <strong>{dish}</strong>
+            <small>{[pick.cafeteria, pick.meal].filter(Boolean).join(" · ")} | {recommendationWeather}</small>
           </span>
           <LuArrowUpRight aria-hidden="true" />
         </Link>
