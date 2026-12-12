@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import CampusWeather from "./CampusWeather";
 
@@ -73,4 +73,55 @@ test("keeps a real zero reading when SKY is missing and avoids a false zero on i
   expect(screen.queryByText("맑음")).toBeNull();
   rerender(card("12:45"));
   await waitFor(() => expect(screen.queryByRole("region")).toBeNull());
+});
+
+test("pauses and resumes the moving weather icon", async () => {
+  global.fetch = jest.fn(async () => ({ ok: true, json: async () => ({ temperature: 8, pty: 1, sky: 4 }) }));
+  const { container } = render(card());
+  const pause = await screen.findByRole("button", { name: "날씨 애니메이션 멈추기" });
+  const icons = () => [...container.querySelectorAll("picture img")].map(img => img.getAttribute("src"));
+  expect(icons()).toEqual(["/meteocons/line/animated/rain.svg"]);
+  expect(container.querySelector("picture source")).toHaveAttribute("srcset", "/meteocons/line/static/rain.svg");
+  fireEvent.click(pause);
+  expect(icons()).toEqual(["/meteocons/line/static/rain.svg"]);
+  fireEvent.click(screen.getByRole("button", { name: "날씨 애니메이션 다시 재생" }));
+  expect(icons()).toEqual(["/meteocons/line/animated/rain.svg"]);
+});
+
+test("shows today's high and low and the hourly forecast above the menu pick", async () => {
+  const hourly = [
+    { time: "1500", temperature: 11.4, sky: 1, pty: 0 },
+    { time: "1700", temperature: 8, sky: 4, pty: 4 },
+    { time: "1900", temperature: 6, sky: 3, pty: 0 },
+    { time: "2100", temperature: 4, sky: 4, pty: 3 },
+  ];
+  global.fetch = jest.fn(async () => ({ ok: true, json: async () => ({ temperature: 12, pty: 0, sky: 1, high: 13, low: 1, hourly }) }));
+  render(card("13:20"));
+  const section = await screen.findByRole("region", { name: "지금 한동" });
+  expect(section).toHaveTextContent("최고 13° · 최저 1°");
+  const hours = within(screen.getByRole("list", { name: "시간대별 날씨" })).getAllByRole("listitem");
+  expect(hours.map(item => item.textContent)).toEqual(["지금12°", "15시11°", "17시8°", "19시6°", "21시4°"]);
+  expect(within(hours[2]).getByRole("img")).toHaveAttribute("alt", "소나기");
+  expect(within(hours[3]).getByRole("img")).toHaveAttribute("src", "/meteocons/fill/animated/partly-cloudy-night.svg");
+  expect(within(hours[4]).getByRole("img")).toHaveAttribute("src", "/meteocons/fill/animated/snow.svg");
+  fireEvent.click(screen.getByRole("button", { name: "날씨 애니메이션 멈추기" }));
+  expect(within(hours[4]).getByRole("img")).toHaveAttribute("src", "/meteocons/fill/static/snow.svg");
+  expect(screen.getByRole("list", { name: "시간대별 날씨" }).compareDocumentPosition(screen.getByRole("link")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
+
+test.each([
+  ["06:00", 1, 0, "아침", "flat"],
+  ["09:30", 1, 0, "오전", "fill"],
+  ["13:00", 4, 0, "오후", "line"],
+  ["16:59", 3, 0, "오후", "fill"],
+  ["17:00", 1, 0, "저녁", "flat"],
+  ["20:00", 1, 0, "밤", "monochrome"],
+  ["05:59", 1, 1, "밤", "monochrome"],
+])("at %s with sky %i and pty %i the card uses the %s palette and %s icons", async (time, sky, pty, slot, look) => {
+  global.fetch = jest.fn(async () => ({ ok: true, json: async () => ({ temperature: 12, pty, sky }) }));
+  const { container } = render(card(time));
+  const section = await screen.findByRole("region", { name: "지금 한동" });
+  expect(section).toHaveAttribute("data-time", slot);
+  expect(section).toHaveAttribute("data-icons", look);
+  expect(container.querySelector("picture img").getAttribute("src")).toMatch(new RegExp(`^/meteocons/${look}/animated/`));
 });
