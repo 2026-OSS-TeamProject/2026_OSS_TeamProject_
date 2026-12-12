@@ -14,7 +14,9 @@ const fixedMenus = {
 function fixedMenuName(cafeteria, identity) {
   if (!(cafeteria in fixedMenus)) return null;
   const names = fixedMenus[cafeteria];
-  return names ? names[identity.replace(/\s/g, "")] ?? null : identity;
+  // 학교가 같은 메뉴를 날마다 다르게 띄어 써도 한 메뉴로 묶도록 띄어쓰기를 무시한다.
+  const compact = identity.replace(/\s/g, "");
+  return names ? names[compact] ?? null : compact;
 }
 
 // 랭킹은 리뷰를 쓴 시각으로 끼니를 나눈다(한국 시간, 식당 운영 시간 + 식사 후 30분).

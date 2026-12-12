@@ -37,3 +37,12 @@ test("keeps one menu for fixed menus across days and meals", () => {
   expect(key(first, "H:plate", "등심돈까스")).toBe(key(next, "H:plate", "등심돈까스"));
   expect(key(first, "Asian Market", "찜닭")).not.toBe(key(first, "Han's Deli", "찜닭"));
 });
+
+test("ignores spacing in lounge menu names", () => {
+  const source = (text) => ({ haksik: [], moms: [], hyoam: [null, { menu_kor: text }] });
+  const first = parseCampusMenus(source("홍짬뽕"), "2026-12-03")[0];
+  const next = parseCampusMenus(source("홍 짬뽕"), "2026-12-04")[0];
+  expect(next.name).toBe("홍 짬뽕");
+  expect(next.menuKey).toBe(first.menuKey);
+  expect(first.menuKey).toBe(JSON.stringify(["한동라운지", "홍짬뽕"]));
+});
