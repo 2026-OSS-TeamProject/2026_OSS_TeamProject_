@@ -52,9 +52,17 @@ export default function CampusWeather({ menus, search, time }) {
   const label = pty === 0 ? skyLabels[sky] : precipitation;
   const tone = temperature <= 10 ? "cool" : temperature >= 25 ? "warm" : "mild";
   const warm = temperature <= 18 || Boolean(precipitation);
-  const pick = menus.find(({ name, components = [] }) =>
-    (warm ? /국(?!수)|전골|찌개|온반|우동|라면|죽|짬뽕/ : /냉면|막국수|샐러드|냉모밀/).test([name, ...components].join(" "))
-  );
+  const keyword = warm ? /국(?!수)|전골|찌개|온반|우동|라면|죽|짬뽕/ : /냉면|막국수|샐러드|냉모밀/;
+  const reason = precipitation ? "강수가 관측됐어요." : warm ? "기온이 18°C 이하예요." : "기온이 18°C를 넘어요.";
+  let pick;
+  let dish;
+  for (const menu of menus) {
+    dish = [menu.name, ...(menu.components ?? [])].find(name => keyword.test(name));
+    if (dish) {
+      pick = menu;
+      break;
+    }
+  }
 
   return (
     <section className={styles.weather} data-temperature={tone} data-sky={label} data-night={night || undefined} aria-labelledby="weather-title">
@@ -74,7 +82,12 @@ export default function CampusWeather({ menus, search, time }) {
       <p className={styles.weatherSource}>기상청{observationTime(weather)}</p>
       {pick && (
         <Link className={styles.weatherPick} to={`/campus/menu/${pick.id}${search}`}>
-          <span><small>{warm ? "따뜻한 메뉴 추천" : "가볍게 먹기 좋은 메뉴"}</small><strong>{pick.name}</strong><span>{pick.cafeteria}</span></span>
+          <span>
+            <small>{warm ? "따뜻한 메뉴 추천" : "가볍게 먹기 좋은 메뉴"}</small>
+            <strong>{dish === pick.name ? dish : `${dish} · ${pick.name}`}</strong>
+            <small>{reason}</small>
+            <span>{pick.cafeteria}</span>
+          </span>
           <LuArrowUpRight aria-hidden="true" />
         </Link>
       )}
