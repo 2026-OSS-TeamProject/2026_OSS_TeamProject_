@@ -83,8 +83,9 @@ test("Google callback issues a session that survives another request and clears 
   const validCallback = callback + authorize.searchParams.get("state");
   for (const changes of [
     { email: "student@gmail.com", hd: undefined },
-    { email: "student@handong.edu" },
+    { email: "student@gmail.com" },
     { email: "student@handong.ac.kr.example" },
+    { email: "student@handong.edu.example" },
     { email_verified: false },
     { hd: undefined },
     { hd: "example.com" },
@@ -109,6 +110,10 @@ test("Google callback issues a session that survives another request and clears 
   }
 
   claims = { ...schoolClaims, hd: "handong.edu" };
+  const existingAccount = await request(validCallback, { headers, redirect: "manual" });
+  assert.equal(existingAccount.headers.get("location"), "/campus");
+
+  claims = { ...schoolClaims, email: "student@handong.edu", hd: "handong.edu" };
   const signedIn = await request(validCallback, { headers, redirect: "manual" });
   assert.equal(signedIn.headers.get("location"), "/campus");
   const sessionCookie = signedIn.headers.getSetCookie()[0];
