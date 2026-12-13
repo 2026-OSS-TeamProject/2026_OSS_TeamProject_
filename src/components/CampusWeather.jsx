@@ -87,7 +87,7 @@ export default function CampusWeather({ menus, search, time }) {
   const tone = temperature <= 10 ? "cool" : temperature >= 25 ? "warm" : "mild";
   const warm = temperature <= 18 || Boolean(precipitation);
   const keyword = warm ? /국(?!수)|전골|찌개|온반|우동|라면|죽|짬뽕/ : /냉면|막국수|샐러드|냉모밀/;
-  const reason = precipitation ? "강수가 관측됐어요." : warm ? "기온이 18°C 이하예요." : "기온이 18°C를 넘어요.";
+  const recommendationWeather = precipitation ? `현재 ${precipitation}` : `현재 ${Math.round(temperature)}°`;
   let pick;
   let dish;
   for (const menu of menus) {
@@ -111,24 +111,23 @@ export default function CampusWeather({ menus, search, time }) {
         <strong>{Math.round(temperature)}°</strong>
         {Number.isFinite(high) && Number.isFinite(low) && <span>최고 {Math.round(high)}° · 최저 {Math.round(low)}°</span>}
       </p>
-      {hourly.length > 0 && (
-        <ol className={styles.weatherHours} aria-label="시간대별 날씨">
-          <li><span>지금</span><WeatherIcon name={iconName(sky, pty, night)} look={look} paused={paused} alt={label ?? ""} /><strong>{Math.round(temperature)}°</strong></li>
-          {hourly.map(item => {
-            const itemHour = Number(item.time.slice(0, 2));
-            const itemNight = itemHour < 6 || itemHour >= 18;
-            return (
-              <li key={item.time}>
-                <span>{itemHour}시</span>
-                <WeatherIcon name={iconName(item.sky, item.pty, itemNight)} look={look} paused={paused} alt={item.pty ? hourLabels[item.pty] ?? "" : skyLabels[item.sky] ?? ""} />
-                <strong>{Math.round(item.temperature)}°</strong>
-              </li>
-            );
-          })}
-        </ol>
-      )}
-      <div className={styles.weatherMeta}>
-        <p className={styles.weatherSource}>기상청{observationTime(weather)}</p>
+      <div className={styles.weatherForecast}>
+        {hourly.length > 0 && (
+          <ol className={styles.weatherHours} aria-label="시간대별 날씨">
+            <li><span>지금</span><WeatherIcon name={iconName(sky, pty, night)} look={look} paused={paused} alt={label ?? ""} /><strong>{Math.round(temperature)}°</strong></li>
+            {hourly.map(item => {
+              const itemHour = Number(item.time.slice(0, 2));
+              const itemNight = itemHour < 6 || itemHour >= 18;
+              return (
+                <li key={item.time}>
+                  <span>{itemHour}시</span>
+                  <WeatherIcon name={iconName(item.sky, item.pty, itemNight)} look={look} paused={paused} alt={item.pty ? hourLabels[item.pty] ?? "" : skyLabels[item.sky] ?? ""} />
+                  <strong>{Math.round(item.temperature)}°</strong>
+                </li>
+              );
+            })}
+          </ol>
+        )}
         {/* 날씨 그림이 계속 움직이므로 멈출 수 있는 버튼을 둔다(움직임 줄이기 설정에서는 숨김). */}
         {label && (
           <button type="button" className={styles.weatherPause} onClick={() => setPaused(value => !value)}
@@ -137,13 +136,13 @@ export default function CampusWeather({ menus, search, time }) {
           </button>
         )}
       </div>
+      <p className={styles.weatherSource}>기상청{observationTime(weather)}</p>
       {pick && (
         <Link className={styles.weatherPick} to={`/campus/menu/${pick.id}${search}`}>
           <span>
             <small>{warm ? "따뜻한 메뉴 추천" : "가볍게 먹기 좋은 메뉴"}</small>
-            <strong>{dish === pick.name ? dish : `${dish} · ${pick.name}`}</strong>
-            <small>{reason}</small>
-            <span>{pick.cafeteria}</span>
+            <strong>{dish}</strong>
+            <small>{[pick.cafeteria, pick.meal].filter(Boolean).join(" · ")} | {recommendationWeather}</small>
           </span>
           <LuArrowUpRight aria-hidden="true" />
         </Link>
