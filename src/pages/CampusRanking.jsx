@@ -1,13 +1,10 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation, useOutletContext } from "react-router-dom";
-import { fetchCampusMenus, rankingWindows } from "../data/campusMenus";
+import { rankingWindows } from "../data/campusMenus";
 import { campusMealClock } from "../data/campusDining";
 import { campusToday, dateKey, shiftDate } from "../data/useCampusMenus";
-import { sampleReviewsFor } from "../data/useCampusReviews";
+import useCampusRanking, { rankingRefreshInterval } from "../data/useCampusRanking";
 import styles from "./CampusHome.module.css";
-
-const score = (total, count) => (total + 6) / (count + 2);
-const refreshInterval = 10 * 60 * 1000;
 
 // 실시간 집계: 지금 시간대의 끼니만 보여 준다. 점심 시간 전에는 전날 저녁, 저녁 시간 전에는 오늘 점심 결과다.
 function defaultRanking(now) {
@@ -24,44 +21,6 @@ function windowStatus(date, meal, now) {
   return current < `${date} ${end}` ? "집계 중" : "마감";
 }
 
-async function previewRanking(date, meal, drafts, signal) {
-  const [start, end] = rankingWindows[meal];
-  const groups = new Map();
-  function add(menu, reviews) {
-    if (!reviews.length) return;
-    const key = menu.menuKey || menu.id;
-    const group = groups.get(key) || { ...menu, menuKey: key, total: 0, count: 0 };
-    group.total += reviews.reduce((sum, review) => sum + review.rating, 0);
-    group.count += reviews.length;
-    groups.set(key, group);
-  }
-
-  let message;
-  const served = new Set();
-  try {
-    const menus = (await fetchCampusMenus(date, signal)).filter(menu => !menu.meal || menu.meal === meal);
-    menus.forEach((menu, index) => {
-      const key = menu.menuKey || menu.id;
-      if (!served.has(key)) add(menu, sampleReviewsFor(index));
-      served.add(key);
-    });
-  } catch {
-    message = "일부 식단을 불러오지 못했어요.";
-  }
-  for (const review of Object.values(drafts)) {
-    const written = new Date(review.createdAt);
-    const time = `${campusToday(written)} ${campusMealClock(written).time}`;
-    if (served.has(review.menu.menuKey || review.menu.id) && time >= `${date} ${start}` && time < `${date} ${end}`) {
-      add(review.menu, [review]);
-    }
-  }
-  const rows = Array.from(groups.values(), group => ({
-    ...group, average: group.total / group.count, score: score(group.total, group.count),
-  }));
-  rows.sort((a, b) => b.score - a.score || b.count - a.count || a.menuKey.localeCompare(b.menuKey));
-  return { rows: rows.slice(0, 5), message };
-}
-
 export default function CampusRanking() {
   const { search } = useLocation();
   const { draftReviews, reviewPreview } = useOutletContext();
@@ -69,32 +28,14 @@ export default function CampusRanking() {
   const now = new Date(Date.now());
   const { date, meal } = defaultRanking(now);
   const [start, end] = rankingWindows[meal];
-  const [result, setResult] = useState(null);
+  const current = useCampusRanking({ date, meal, refresh, draftReviews, reviewPreview });
 
   // 열어 둔 동안 10분마다 지금 시각의 끼니를 다시 계산하고 랭킹을 새로 불러온다.
   useEffect(() => {
-    const timer = setInterval(() => setRefresh(count => count + 1), refreshInterval);
+    const timer = setInterval(() => setRefresh(count => count + 1), rankingRefreshInterval);
     return () => clearInterval(timer);
   }, []);
 
-  useEffect(() => {
-    const controller = new AbortController();
-    async function load() {
-      if (reviewPreview) return previewRanking(date, meal, draftReviews, controller.signal);
-      const response = await fetch(`/api/ranking?date=${date}&meal=${meal}`, { signal: controller.signal });
-      if (!response.ok) throw new Error("ranking");
-      const rows = await response.json();
-      if (!Array.isArray(rows)) throw new Error("ranking");
-      return { rows };
-    }
-    function update(value) {
-      if (!controller.signal.aborted) setResult({ ...value, date, meal, reviewPreview });
-    }
-    load().then(update).catch(() => update({ rows: [], message: "랭킹을 불러올 수 없어요." }));
-    return () => controller.abort();
-  }, [date, meal, draftReviews, reviewPreview, refresh]);
-
-  const current = result?.date === date && result.meal === meal && result.reviewPreview === reviewPreview ? result : null;
   const message = current ? current.message || "이 시간에 작성된 리뷰가 없어요." : "리뷰를 불러오는 중이에요.";
 
   return (

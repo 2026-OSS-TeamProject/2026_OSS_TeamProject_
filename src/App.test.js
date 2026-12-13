@@ -68,6 +68,45 @@ test("refreshes the ranking every 10 minutes and moves to dinner after 17:00", a
   }
 });
 
+test("weather uses the selected meal's ranking and falls back to weighted reviews without a ranking", async () => {
+  const originalFetch = global.fetch;
+  const clock = jest.spyOn(Date, "now").mockReturnValue(Date.parse("2026-12-02T12:00:00+09:00"));
+  const scroll = jest.spyOn(window, "scrollTo").mockImplementation(() => {});
+  const items = [
+    { id: "tray", meal: "아침", name: "아침 식단", components: ["미역국"] },
+    { id: "porridge", meal: "아침", name: "소고기죽" },
+    { id: "soup", name: "돼지국밥" }, { id: "noodles", name: "우동" },
+  ];
+  const reviews = Object.entries({ tray: [5], porridge: [4, 4, 5], noodles: [4, 4] })
+    .flatMap(([product_id, ratings]) => ratings.map(rating => ({ product_id, rating })));
+  global.fetch = jest.fn(async url => {
+    if (url === "/api/weather") return { ok: true, json: async () => ({ temperature: 8, pty: 0 }) };
+    if (url.startsWith("/api/menus?")) return { ok: true, json: async () => ({ items }) };
+    if (url.startsWith("/api/reviews?")) return { ok: true, json: async () => reviews };
+    if (url === "/api/ranking?date=2026-12-02&meal=점심") return { ok: true, json: async () => [{ id: "soup" }] };
+    return { ok: false };
+  });
+  try {
+    render(<MemoryRouter initialEntries={["/campus"]}><App /></MemoryRouter>);
+    const weather = within(await screen.findByRole("region", { name: "지금 한동" }));
+    expect(await weather.findByRole("link", { name: /돼지국밥/ })).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "저녁" }));
+    expect(await weather.findByRole("link", { name: /우동/ })).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "아침" }));
+    expect(await weather.findByRole("link", { name: /소고기죽/ })).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "이전 주" }));
+    expect(await screen.findByRole("heading", { name: "날짜별 식단" })).toBeVisible();
+    expect(weather.queryByRole("link")).toBeNull();
+    expect(global.fetch.mock.calls.map(([url]) => url).filter(url => url.startsWith("/api/ranking"))).toEqual([
+      "/api/ranking?date=2026-12-02&meal=점심", "/api/ranking?date=2026-12-02&meal=저녁",
+    ]);
+  } finally {
+    global.fetch = originalFetch;
+    clock.mockRestore();
+    scroll.mockRestore();
+  }
+});
+
 test.each(["/", "/campus?layout=compact", "/campus?ratings=sample"])("preserves the menu state when returning from a dish on %s", async (location) => {
   const originalFetch = global.fetch;
   const originalBaseUrl = process.env.REACT_APP_BASE_URL;
