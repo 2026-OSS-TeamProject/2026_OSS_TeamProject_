@@ -1,19 +1,10 @@
-const { createHash, randomBytes } = require("node:crypto");
+const { createHash } = require("node:crypto");
 const { database } = require("../server/campusDatabase");
 const { validDay } = require("../server/schoolMenus");
+const { schoolAuthConfig, schoolUser } = require("../server/schoolSession");
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const maxPhotoBytes = 3 * 1024 * 1024;
-
-// 사진 주소에도 노출되는 리뷰 ID와 별개로, 브라우저가 가진 난수의 해시만 저장한다.
-function ownerKey(token) {
-  return createHash("sha256").update(`campus:guest:${token}`).digest("hex");
-}
-
-function ownerCookie(token, host) {
-  const local = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(host);
-  return `campus-review-owner=${token}; Path=/api/reviews; HttpOnly; SameSite=Strict; Max-Age=31536000${local ? "" : "; Secure"}`;
-}
 
 function readPhoto(base64) {
   if (typeof base64 !== "string" || base64.length > Math.ceil(maxPhotoBytes / 3) * 4) return null;
@@ -30,13 +21,15 @@ function readPhoto(base64) {
 module.exports = async (req, res) => {
   res.setHeader("Cache-Control", "no-store");
   try {
-    const { cookie, host, origin } = req.headers || {};
-    const token = cookie?.match(/(?:^|;\s*)campus-review-owner=([a-f0-9]{64})(?:;|$)/)?.[1];
-    const authorKey = token ? ownerKey(token) : null;
+    const config = schoolAuthConfig();
+    const user = schoolUser(req, config);
+    // 기존 비로그인 리뷰와 구분하고 같은 학교 계정은 모든 기기에서 같은 키를 쓴다.
+    const authorKey = user ? createHash("sha256").update(`campus:google:${user.id}`).digest("hex") : null;
+    const loginRequired = () => res.status(401).json({ error: "학교 계정으로 로그인해 주세요." });
     if (req.method === "GET") {
       if (req.query.mine !== undefined) {
         if (req.query.mine !== "1" || req.query.date !== undefined || req.query.photo !== undefined) return res.status(400).end();
-        if (!authorKey) return res.json([]);
+        if (!authorKey) return loginRequired();
         // 같은 단품이 여러 날 제공돼도 작성 당시의 식단에만 연결한다.
         const result = await database().query(
           `SELECT r.request_id AS id, r.rating, r.review_text AS text, r.created_at AS "createdAt",
@@ -72,8 +65,8 @@ module.exports = async (req, res) => {
       return res.status(405).end();
     }
     const creating = req.method === "POST";
-    if ((origin && (!URL.canParse(origin) || new URL(origin).host !== host)) ||
-        req.headers?.["sec-fetch-site"] === "cross-site") {
+    if (!authorKey) return loginRequired();
+    if (req.headers.origin !== config.origin.origin || req.headers["sec-fetch-site"] === "cross-site") {
       return res.status(403).end();
     }
     const { date, menuId, menuKey, rating, text, photoBase64 } = req.body || {};
@@ -81,8 +74,7 @@ module.exports = async (req, res) => {
     if (typeof requestId !== "string" || !uuid.test(requestId)) {
       return res.status(400).json({ error: "리뷰를 확인해 주세요." });
     }
-    const missing = () => res.status(404).json({ error: "이 브라우저에서 관리할 수 있는 리뷰가 아니에요. 목록을 새로고침해 주세요." });
-    if (!creating && !authorKey) return missing();
+    const missing = () => res.status(404).json({ error: "이 계정으로 관리할 수 있는 리뷰를 찾지 못했어요." });
     if (req.method === "DELETE") {
       const removed = await database().query(
         "DELETE FROM campus.review WHERE request_id=$1 AND author_key=$2", [requestId, authorKey]);
@@ -109,23 +101,19 @@ module.exports = async (req, res) => {
       return updated.rowCount ? res.json({ saved: true }) : missing();
     }
     // 표시 순서가 바뀐 이전 탭에서 다른 메뉴에 리뷰를 쓰지 않도록 두 식별자를 함께 확인한다.
-    const owner = token || randomBytes(32).toString("hex");
     const written = await db.query(
       `INSERT INTO campus.review (request_id, menu_key, rating, review_text, photo_bytes, photo_type,
                                  author_key, offering_day, offering_id)
        SELECT $1,o.menu_key,$2,$3,$7,$8,$9,o.day,o.display_id FROM campus.offering o
        WHERE o.day=$4 AND o.display_id=$5 AND o.menu_key=$6
        ON CONFLICT (request_id) DO NOTHING RETURNING request_id`,
-      [requestId, rating, text.trim(), date, menuId, menuKey, photo?.bytes ?? null, photo?.type ?? null, ownerKey(owner)]);
-    if (written.rowCount) {
-      res.setHeader("Set-Cookie", ownerCookie(owner, host));
-      return res.status(201).json({ saved: true });
-    }
-    // 같은 등록 요청을 재전송해도 기존 글의 작성 권한을 새로 발급하지 않는다.
+      [requestId, rating, text.trim(), date, menuId, menuKey, photo?.bytes ?? null, photo?.type ?? null, authorKey]);
+    if (written.rowCount) return res.status(201).json({ saved: true });
+    // 같은 작성자의 동일 요청만 재전송으로 인정한다.
     const retry = await db.query(
       `SELECT 1 FROM campus.review WHERE request_id=$1 AND menu_key=$2 AND rating=$3 AND review_text=$4
-       AND photo_bytes IS NOT DISTINCT FROM $5 AND offering_day=$6 AND offering_id=$7`,
-      [requestId, menuKey, rating, text.trim(), photo?.bytes ?? null, date, menuId]);
+       AND photo_bytes IS NOT DISTINCT FROM $5 AND offering_day=$6 AND offering_id=$7 AND author_key=$8`,
+      [requestId, menuKey, rating, text.trim(), photo?.bytes ?? null, date, menuId, authorKey]);
     return retry.rowCount ? res.json({ saved: true }) : res.status(409).json({ error: "식단을 다시 확인해 주세요." });
   } catch {
     return res.status(503).json({ error: "현재 리뷰 저장소에 연결할 수 없어요." });

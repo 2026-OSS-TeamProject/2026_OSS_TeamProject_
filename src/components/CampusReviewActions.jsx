@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from "react";
+import { useOutletContext } from "react-router-dom";
 import CampusReviewForm from "./CampusReviewForm";
 import styles from "../pages/CampusHome.module.css";
 
 export default function CampusReviewActions({ menu, review, onChange }) {
+  const { onSignedOut } = useOutletContext();
   const dialog = useRef(null);
   const [editing, setEditing] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -19,8 +21,10 @@ export default function CampusReviewActions({ menu, review, onChange }) {
     setMessage("");
     try {
       const response = await fetch(`/api/reviews?id=${encodeURIComponent(review.id)}`, { method: "DELETE" });
-      if (response.status === 404) {
-        setMessage("이 브라우저에서 관리할 수 있는 리뷰가 아니에요. 목록을 새로고침해 주세요.");
+      if (response.status === 401) {
+        onSignedOut();
+      } else if (response.status === 404) {
+        setMessage("이 계정으로 관리할 수 있는 리뷰를 찾지 못했어요.");
       } else if (!response.ok) {
         throw new Error("delete");
       } else {

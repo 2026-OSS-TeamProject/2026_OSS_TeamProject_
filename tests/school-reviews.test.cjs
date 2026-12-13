@@ -1,25 +1,56 @@
 const assert = require("node:assert/strict");
-const { randomUUID } = require("node:crypto");
+const { createHash, randomUUID } = require("node:crypto");
 const { test } = require("node:test");
 const { Client } = require("pg");
 const campusDatabase = require("../server/campusDatabase");
+const { origin, schoolAccount } = require("./helpers/schoolAccount.cjs");
 
 const connectionString = process.env.CAMPUS_TEST_DATABASE_URL;
 
-test("a guest can edit and delete only reviews created in the same browser", { skip: !connectionString }, async t => {
+const oldToken = "1".repeat(64);
+const oldCookie = `campus-review-owner=${oldToken}`;
+
+async function request(method, query, cookie, body, requestOrigin = origin) {
+  const reviews = require("../api/reviews");
+  const result = { status: 200, headers: {} };
+  await reviews({ method, query, body, headers: { origin: requestOrigin, cookie } }, {
+    setHeader(key, value) { result.headers[key] = value; },
+    status(code) { result.status = code; return this; },
+    json(value) { result.body = value; },
+    end(value) { result.body = value; },
+  });
+  return result;
+}
+
+test("private review operations require a valid school session", async t => {
+  const session = schoolAccount(t);
+  const id = randomUUID();
+  const valid = session("student");
+  const body = { rating: 4, text: "리뷰", user: { id: "student" }, requestId: id };
+  for (const cookie of [undefined, oldCookie, valid + "x", session("student", "handong.edu.example"),
+    session("student", "handong.edu", Date.now() - 1000), session("")]) {
+    assert.equal((await request("GET", { mine: "1" }, cookie)).status, 401);
+    for (const method of ["POST", "PATCH", "DELETE"]) {
+      assert.equal((await request(method, { id }, cookie, body)).status, 401);
+    }
+  }
+  for (const method of ["POST", "PATCH", "DELETE"]) {
+    for (const site of [null, "https://other.example.test"]) {
+      assert.equal((await request(method, { id }, valid, body, site)).status, 403);
+    }
+  }
+  delete process.env.GOOGLE_CLIENT_SECRET;
+  assert.equal((await request("POST", {}, valid, body)).status, 401);
+});
+
+test("the same school account can manage its reviews across devices, but cannot claim guest reviews", { skip: !connectionString }, async t => {
   const db = new Client({ connectionString });
   t.mock.method(campusDatabase, "database", () => db);
-  const reviews = require("../api/reviews");
-  async function request(method, query, cookie, body, origin = "https://campus.example.test") {
-    const result = { status: 200, headers: {} };
-    await reviews({ method, query, body, headers: { host: "campus.example.test", origin, cookie } }, {
-      setHeader(key, value) { result.headers[key] = value; },
-      status(code) { result.status = code; return this; },
-      json(value) { result.body = value; },
-      end(value) { result.body = value; },
-    });
-    return result;
-  }
+  delete require.cache[require.resolve("../api/reviews")];
+  const session = schoolAccount(t);
+  const firstSession = session("student-a");
+  const browser = session("student-a", "handong.edu", Date.now() + 120000);
+  const other = session("student-b", "handong.edu");
   const mine = async cookie => (await request("GET", { mine: "1" }, cookie)).body;
   const date = "2026-12-07";
   const menuKey = randomUUID();
@@ -37,33 +68,34 @@ test("a guest can edit and delete only reviews created in the same browser", { s
       [date, menuId, menuKey, menuId + "-dinner"]);
     await db.query("INSERT INTO campus.review (request_id,menu_key,rating,review_text) VALUES ($1,$2,4,'기존 리뷰')",
       [oldId, menuKey]);
-    const first = await request("POST", {}, undefined, entry);
+    const oldKey = createHash("sha256").update(`campus:guest:${oldToken}`).digest("hex");
+    const guestId = randomUUID();
+    await db.query("INSERT INTO campus.review (request_id,menu_key,rating,review_text,author_key) VALUES ($1,$2,4,'비로그인 리뷰',$3)",
+      [guestId, menuKey, oldKey]);
+    const first = await request("POST", {}, firstSession + "; " + oldCookie, entry);
     assert.equal(first.status, 201);
-    const setCookie = first.headers["Set-Cookie"];
-    assert.match(setCookie, /HttpOnly; SameSite=Strict; Max-Age=\d+; Secure/);
-    const browser = setCookie.split(";")[0];
-    const retry = await request("POST", {}, undefined, entry);
+    assert.equal(first.headers["Set-Cookie"], undefined);
+    const retry = await request("POST", {}, browser, entry);
     assert.equal(retry.status, 200);
     assert.equal(retry.headers["Set-Cookie"], undefined);
-    const second = await request("POST", {}, undefined, { ...entry, requestId: randomUUID(), text: "다른 브라우저" });
-    const other = second.headers["Set-Cookie"].split(";")[0];
-    assert.notEqual(browser, other);
-    assert.deepEqual(await mine(), []);
+    assert.equal((await request("POST", {}, other, entry)).status, 409);
+    const second = await request("POST", {}, other, { ...entry, requestId: randomUUID(), text: "다른 계정" });
+    assert.equal(second.status, 201);
+    assert.deepEqual(await mine(firstSession + "; " + oldCookie), await mine(browser));
     const [original] = await mine(browser);
     assert.equal(original.id, id);
     assert.equal(original.menu.id, menuId);
     const list = async cookie => (await request("GET", { date }, cookie)).body.filter(row => row.product_id === menuId);
     const publicRows = await list(undefined);
-    assert.equal(publicRows.length, 3);
+    assert.equal(publicRows.length, 4);
     assert.ok(publicRows.some(row => row.photo_id === id));
     assert.ok(publicRows.every(row => !row.editable_id && !("author_key" in row)));
     assert.deepEqual((await list(browser)).filter(row => row.editable_id).map(row => row.editable_id), [id]);
 
     const changes = { text: "수정한 리뷰", rating: 5 };
     for (const method of ["PATCH", "DELETE"]) {
-      for (const cookie of [undefined, other, browser + "x"]) {
-        assert.equal((await request(method, { id }, cookie, changes)).status, 404);
-      }
+      assert.equal((await request(method, { id }, other, changes)).status, 404);
+      assert.equal((await request(method, { id: guestId }, browser + "; " + oldCookie, changes)).status, 404);
       assert.equal((await request(method, { id: oldId }, browser, changes)).status, 404);
       assert.equal((await request(method, { id }, browser, changes, "https://other.example.test")).status, 403);
     }
@@ -88,8 +120,8 @@ test("a guest can edit and delete only reviews created in the same browser", { s
     assert.equal((await request("DELETE", { id }, browser)).status, 204);
     assert.equal((await photo()).status, 404);
     assert.deepEqual((await mine(browser)).map(row => row.id), [next.requestId]);
-    assert.deepEqual((await mine(other)).map(row => row.text), ["다른 브라우저"]);
-    assert.equal((await list()).length, 3);
+    assert.deepEqual((await mine(other)).map(row => row.text), ["다른 계정"]);
+    assert.equal((await list()).length, 4);
   } finally {
     try { await db.query("ROLLBACK"); } finally { await db.end(); }
   }

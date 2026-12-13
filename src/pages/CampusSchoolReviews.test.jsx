@@ -22,13 +22,32 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
-test("signed-out guests can edit and delete their review on a menu, not another visitor's photo review", async () => {
+test("signed-out users can read reviews but must sign in to write or manage them", async () => {
+  const requests = [];
+  global.fetch = jest.fn(async url => {
+    requests.push(url);
+    if (url === "/api/auth") return ok({ enabled: true, user: null });
+    if (url.startsWith("/api/menus?")) return ok({ items: [menu] });
+    if (url.startsWith("/api/reviews?date=")) return ok([{ product_id: menu.id, rating: 4, review_text: "공개 글" }]);
+    throw new Error("Unexpected request " + url);
+  });
+  open("/campus/menu/" + menu.id);
+  expect(await screen.findByText("공개 글")).toBeVisible();
+  expect(screen.getByRole("link", { name: "로그인 후 리뷰 작성" })).toHaveAttribute("href", "/api/auth?action=login");
+  expect(screen.queryByRole("button", { name: /리뷰/ })).toBeNull();
+  expect(screen.queryByRole("dialog", { hidden: true })).toBeNull();
+  fireEvent.click(screen.getByRole("link", { name: "나의 리뷰" }));
+  expect(await screen.findByRole("link", { name: "로그인하고 내 리뷰 보기" })).toHaveAttribute("href", "/api/auth?action=login");
+  expect(requests).not.toContain("/api/reviews?mine=1");
+});
+
+test("signed-in users can edit and delete their own menu review but not another user's photo review", async () => {
   const mine = { product_id: menu.id, editable_id: "first", rating: 3, review_text: "내 글", photo_id: "first" };
   const other = { product_id: menu.id, rating: 4, review_text: "다른 글", photo_id: "second" };
   let rows = [mine, other];
   const changes = [];
   global.fetch = jest.fn(async (url, options) => {
-    if (url === "/api/auth") return ok({ enabled: false, user: null });
+    if (url === "/api/auth") return ok({ enabled: true, user: { id: "student" } });
     if (url.startsWith("/api/menus?")) return ok({ items: [menu] });
     if (url.startsWith("/api/reviews?date=")) return ok(rows);
     const body = options.body && JSON.parse(options.body);
@@ -68,7 +87,7 @@ test("my reviews keeps the selected row on a failed delete and removes only that
   const review = { id: "a", menu, text: "첫 번째", rating: 5 };
   const remove = jest.fn().mockResolvedValueOnce({ ok: false, status: 503 }).mockResolvedValueOnce({ ok: true, status: 204 });
   global.fetch = jest.fn(async (url, options) => {
-    if (url === "/api/auth") return ok({ enabled: true, user: null });
+    if (url === "/api/auth") return ok({ enabled: true, user: { id: "student" } });
     if (url === "/api/reviews?mine=1") return ok([review, { ...review, id: "b", text: "두 번째" }]);
     return remove(url, options.method);
   });
@@ -83,4 +102,35 @@ test("my reviews keeps the selected row on a failed delete and removes only that
   expect(screen.getByText("첫 번째")).toBeVisible();
   expect(screen.queryByText("두 번째")).toBeNull();
   expect(remove.mock.calls).toEqual(Array(2).fill(["/api/reviews?id=b", "DELETE"]));
+});
+
+test("switching accounts and logging out clear the previous user's reviews", async () => {
+  let id = "student-a";
+  global.fetch = jest.fn(async url => {
+    if (url === "/api/auth") return ok({ enabled: true, user: { id } });
+    if (url === "/api/reviews?mine=1") return ok([{ id, menu, text: id, rating: 4 }]);
+    if (url === "/api/auth?action=logout") return { ok: true, status: 204 };
+    throw new Error("Unexpected request " + url);
+  });
+  open("/campus/reviews");
+  expect(await screen.findByText("student-a")).toBeVisible();
+  id = "student-b";
+  fireEvent.focus(window);
+  expect(await screen.findByText("student-b")).toBeVisible();
+  expect(screen.queryByText("student-a")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "로그아웃" }));
+  expect(await screen.findByText("로그인하고 내 리뷰 보기")).toBeVisible();
+  expect(screen.queryByText("student-b")).toBeNull();
+  expect(screen.queryByText("삭제")).toBeNull();
+});
+
+test("an expired session returns the user to the login prompt", async () => {
+  global.fetch = jest.fn(async url => {
+    if (url === "/api/auth") return ok({ enabled: true, user: { id: "student" } });
+    if (url === "/api/reviews?mine=1") return { ok: false, status: 401 };
+    throw new Error("Unexpected request " + url);
+  });
+  open("/campus/reviews");
+  expect(await screen.findByText("로그인하고 내 리뷰 보기")).toBeVisible();
+  expect(screen.queryByText("로그아웃")).toBeNull();
 });

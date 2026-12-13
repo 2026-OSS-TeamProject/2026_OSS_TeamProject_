@@ -1,32 +1,9 @@
-const { createHash, createHmac, randomBytes, timingSafeEqual } = require("node:crypto");
+const { createHash, randomBytes } = require("node:crypto");
 const { jwtDecode } = require("jwt-decode");
+const { SCHOOL_DOMAINS, schoolAuthConfig, schoolUser, sign, readCookie } = require("../server/schoolSession");
 
 const LOGIN_TTL = 10 * 60;
 const SESSION_TTL = 7 * 24 * 60 * 60;
-const SCHOOL_DOMAINS = ["handong.ac.kr", "handong.edu"];
-
-function sign(value, secret) {
-  const payload = Buffer.from(JSON.stringify(value)).toString("base64url");
-  const signature = createHmac("sha256", secret).update(payload).digest("base64url");
-  return `${payload}.${signature}`;
-}
-
-function readCookie(req, name, secret) {
-  const cookie = req.headers.cookie?.split(";").map((part) => part.trim())
-    .find((part) => part.startsWith(`${name}=`));
-  if (!cookie) return null;
-
-  const value = cookie.slice(name.length + 1);
-  const [payload, signature, extra] = value.split(".");
-  if (!payload || !signature || extra !== undefined) return null;
-
-  const expected = Buffer.from(createHmac("sha256", secret).update(payload).digest("base64url"));
-  const actual = Buffer.from(signature);
-  if (expected.length !== actual.length || !timingSafeEqual(expected, actual)) return null;
-
-  const data = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
-  return data.expiresAt > Date.now() ? data : null;
-}
 
 function cookie(name, value, maxAge, secure) {
   return `${name}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure ? "; Secure" : ""}`;
@@ -41,14 +18,9 @@ module.exports = async (req, res) => {
   res.setHeader("Cache-Control", "no-store");
   res.setHeader("Referrer-Policy", "no-referrer");
 
-  const { AUTH_ORIGIN, AUTH_SESSION_SECRET, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET } = process.env;
-  const origin = URL.canParse(AUTH_ORIGIN ?? "") ? new URL(AUTH_ORIGIN) : null;
-  const secure = origin?.protocol === "https:";
-  const loopback = ["localhost", "127.0.0.1", "[::1]"].includes(origin?.hostname);
-  const local = process.env.VERCEL_ENV === "development" || process.env.VERCEL !== "1";
-  const enabled = Boolean(origin && AUTH_ORIGIN === origin.origin
-    && (secure || (origin.protocol === "http:" && loopback && local))
-    && AUTH_SESSION_SECRET?.length >= 32 && GOOGLE_CLIENT_ID && GOOGLE_CLIENT_SECRET);
+  const config = schoolAuthConfig();
+  const { enabled, secure, origin, sessionName } = config;
+  const { AUTH_SESSION_SECRET, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET } = process.env;
   const { action, state, code } = req.query;
 
   if (!["GET", "POST"].includes(req.method) || (req.method === "POST") !== (action === "logout")) {
@@ -61,15 +33,12 @@ module.exports = async (req, res) => {
     return res.status(503).end();
   }
 
-  const sessionName = secure ? "__Host-campus-school-session" : "campus-school-session";
   const loginName = secure ? "__Host-campus-login" : "campus-login";
   const callback = `${origin.origin}/api/auth?action=callback`;
   const clearLogin = cookie(loginName, "", 0, secure);
 
   if (action === undefined) {
-    const session = readCookie(req, sessionName, AUTH_SESSION_SECRET);
-    const user = SCHOOL_DOMAINS.includes(session?.schoolDomain) ? session.user : null;
-    return res.status(200).json({ enabled: true, user });
+    return res.status(200).json({ enabled: true, user: schoolUser(req, config) });
   }
 
   if (action === "logout") {

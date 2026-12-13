@@ -3,6 +3,7 @@ const { randomUUID } = require("node:crypto");
 const { test } = require("node:test");
 const { Client } = require("pg");
 const campusDatabase = require("../server/campusDatabase");
+const { origin, schoolAccount } = require("./helpers/schoolAccount.cjs");
 
 const connectionString = process.env.CAMPUS_TEST_DATABASE_URL;
 
@@ -16,10 +17,12 @@ test("persists a review photo once and serves the original image", { skip: !conn
   const body = { date, menuId, menuKey, requestId, rating: 4, text: "사진이 있는 리뷰", photoBase64 };
   t.mock.method(campusDatabase, "database", () => db);
   const reviews = require("../api/reviews");
+  const cookie = schoolAccount(t)("student");
 
   async function request(method, query, body) {
     const result = { status: 200, headers: {} };
-    await reviews({ method, query, body }, {
+    const headers = method === "POST" ? { origin, cookie } : {};
+    await reviews({ method, query, body, headers }, {
       setHeader(key, value) { result.headers[key] = value; },
       status(code) { result.status = code; return this; },
       json(value) { result.body = value; },

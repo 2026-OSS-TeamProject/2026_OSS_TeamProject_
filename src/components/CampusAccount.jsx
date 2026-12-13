@@ -1,26 +1,49 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
 import styles from "../pages/CampusHome.module.css";
 
-export default function CampusAccount() {
+export function useCampusAccount() {
+  const [account, setAccount] = useState();
+  const pending = useRef(null);
+  const onSignedOut = useCallback(() => {
+    pending.current?.abort();
+    setAccount({ enabled: true, user: null });
+  }, []);
+
+  useEffect(() => {
+    function refresh() {
+      pending.current?.abort();
+      pending.current = new AbortController();
+      const { signal } = pending.current;
+      fetch("/api/auth", { signal })
+        .then((response) => response.ok ? response.json() : null)
+        .then((data) => { if (!signal.aborted) setAccount(data); })
+        .catch(() => { if (!signal.aborted) setAccount(null); });
+    }
+    refresh();
+    window.addEventListener("focus", refresh);
+    return () => {
+      pending.current?.abort();
+      window.removeEventListener("focus", refresh);
+    };
+  }, []);
+
+  return { account, onSignedOut };
+}
+
+export function ReviewLogin({ account, children }) {
+  if (account === undefined) return <span role="status">로그인 확인 중…</span>;
+  if (!account?.enabled) return <span role="status">지금은 학교 로그인을 이용할 수 없어요.</span>;
+  return <a className={styles.secondaryButton} href="/api/auth?action=login">{children}</a>;
+}
+
+export default function CampusAccount({ account, onSignedOut }) {
   const { search } = useLocation();
   const authStatus = new URLSearchParams(search).get("auth");
   const schoolRequired = authStatus === "school-required";
   const loginFailed = schoolRequired || authStatus === "failed";
-  const [account, setAccount] = useState(null);
   const [loggingOut, setLoggingOut] = useState(false);
   const [logoutFailed, setLogoutFailed] = useState(false);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    fetch("/api/auth", { signal: controller.signal })
-      .then((response) => response.ok ? response.json() : null)
-      .then((data) => {
-        if (!controller.signal.aborted) setAccount(data);
-      })
-      .catch(() => {});
-    return () => controller.abort();
-  }, []);
 
   async function logout() {
     setLoggingOut(true);
@@ -28,7 +51,7 @@ export default function CampusAccount() {
     try {
       const response = await fetch("/api/auth?action=logout", { method: "POST" });
       if (!response.ok) throw new Error("로그아웃 실패");
-      setAccount({ enabled: true, user: null });
+      onSignedOut();
     } catch {
       setLogoutFailed(true);
     } finally {
