@@ -1,4 +1,5 @@
 import React, { useEffect, useId, useRef, useState } from "react";
+import { LuStar } from "react-icons/lu";
 import { useOutletContext } from "react-router-dom";
 import CampusReviewPhoto from "./CampusReviewPhoto";
 import styles from "../pages/CampusHome.module.css";
@@ -24,6 +25,8 @@ export default function CampusReviewForm({ dialogRef, menu, draft, preview, onSa
   const pending = useRef(null);
   const activeRequest = useRef(null);
   const editing = !preview && Boolean(draft?.id);
+  const [selectedRating, setSelectedRating] = useState(null);
+  const currentRating = selectedRating ?? draft?.rating ?? 0;
   const [photoChange, setPhotoChange] = useState(undefined);
   const photo = photoChange === undefined ? draft?.photo : photoChange;
   const photoId = photoChange === undefined ? draft?.photoId : undefined;
@@ -44,6 +47,7 @@ export default function CampusReviewForm({ dialogRef, menu, draft, preview, onSa
 
   function reset() {
     setMessage("");
+    setSelectedRating(null);
     setPhotoChange(undefined);
     onClose?.();
   }
@@ -119,15 +123,19 @@ export default function CampusReviewForm({ dialogRef, menu, draft, preview, onSa
           메뉴 이름
           <input name="menu" type="text" value={menu.name} readOnly />
         </label>
-        <label>
-          별점
-          <select name="rating" defaultValue={draft?.rating ?? ""} required disabled={saving}>
-            <option value="" disabled>별점을 선택해 주세요</option>
-            {[1, 2, 3, 4, 5].map((score) => (
-              <option key={score} value={score}>{score}점</option>
+        <fieldset className={styles.starRating} disabled={saving}>
+          <legend>별점</legend>
+          <div className={styles.stars}>
+            {[1, 2, 3, 4, 5].map(score => (
+              <label key={score}>
+                <input type="radio" name="rating" value={score} aria-label={`${score}점`}
+                  required checked={currentRating === score} onChange={() => setSelectedRating(score)} />
+                <LuStar aria-hidden="true" className={score <= currentRating ? styles.filledStar : undefined} />
+              </label>
             ))}
-          </select>
-        </label>
+          </div>
+          <span aria-hidden="true">{currentRating ? `${currentRating}점` : ""}</span>
+        </fieldset>
         <label>
           리뷰
           <textarea name="review" rows={4} defaultValue={draft?.text ?? ""} maxLength={500} placeholder="소감을 남겨 주세요" required readOnly={saving} />
