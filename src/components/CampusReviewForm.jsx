@@ -1,4 +1,4 @@
-import React, { useRef, useState } from "react";
+import React, { useEffect, useId, useRef, useState } from "react";
 import CampusReviewPhoto from "./CampusReviewPhoto";
 import styles from "../pages/CampusHome.module.css";
 
@@ -14,12 +14,19 @@ function encodePhoto(photo) {
   });
 }
 
-export default function CampusReviewForm({ dialogRef, menu, draft, preview, onSave }) {
+export default function CampusReviewForm({ dialogRef, menu, draft, preview, onSave, onClose }) {
+  const titleId = useId();
+  const photoHelpId = useId();
   const [message, setMessage] = useState("");
   const [saving, setSaving] = useState(false);
   const pending = useRef(null);
+  const activeRequest = useRef(null);
+  const editing = !preview && Boolean(draft?.id);
   const [photoChange, setPhotoChange] = useState(undefined);
   const photo = photoChange === undefined ? draft?.photo : photoChange;
+  const photoId = photoChange === undefined ? draft?.photoId : undefined;
+
+  useEffect(() => () => activeRequest.current?.abort(), []);
 
   function selectPhoto(event) {
     const file = event.target.files[0];
@@ -36,11 +43,12 @@ export default function CampusReviewForm({ dialogRef, menu, draft, preview, onSa
   function reset() {
     setMessage("");
     setPhotoChange(undefined);
+    onClose?.();
   }
 
   async function handleSubmit(event) {
     event.preventDefault();
-    if (saving) return;
+    if (saving || activeRequest.current) return;
     const fields = new FormData(event.currentTarget);
     const rating = Number(fields.get("rating"));
     const text = String(fields.get("review") ?? "").trim();
@@ -54,35 +62,48 @@ export default function CampusReviewForm({ dialogRef, menu, draft, preview, onSa
       return;
     }
     setSaving(true);
+    const controller = new AbortController();
+    activeRequest.current = controller;
     try {
-      if (pending.current?.text !== text || pending.current?.rating !== rating || pending.current?.photo !== photo) {
-        pending.current = { requestId: crypto.randomUUID(), rating, text, photo };
+      const body = { rating, text };
+      if (photoChange) body.photoBase64 = await encodePhoto(photoChange);
+      else if (editing && photoChange === null) body.photoBase64 = null;
+      if (!editing) {
+        if (pending.current?.text !== text || pending.current?.rating !== rating || pending.current?.photo !== photo) {
+          pending.current = { requestId: crypto.randomUUID(), rating, text, photo };
+        }
+        Object.assign(body, {
+          requestId: pending.current.requestId, date: menu.id.slice(0, 10), menuId: menu.id, menuKey: menu.menuKey,
+        });
       }
-      const { requestId } = pending.current;
-      const photoBase64 = photo ? await encodePhoto(photo) : undefined;
-      const response = await fetch("/api/reviews", {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ requestId, rating, text, photoBase64, date: menu.id.slice(0, 10), menuId: menu.id, menuKey: menu.menuKey }),
+      const response = await fetch(editing ? `/api/reviews?id=${encodeURIComponent(draft.id)}` : "/api/reviews", {
+        method: editing ? "PATCH" : "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body), signal: controller.signal,
       });
+      if (controller.signal.aborted) return;
       const result = await response.json();
+      if (controller.signal.aborted) return;
       if (!response.ok || !result.saved) throw new Error(result.error || "리뷰를 저장하지 못했어요.");
       pending.current = null;
-      onSave({ rating, text, photo });
+      onSave({ id: editing ? draft.id : body.requestId, rating, text, photo, photoId, mine: true });
       dialogRef.current?.close();
     } catch (error) {
       setMessage(error.message?.includes("요.") ? error.message : "리뷰를 저장하지 못했어요. 다시 시도해 주세요.");
-    } finally { setSaving(false); }
+    } finally {
+      activeRequest.current = null;
+      setSaving(false);
+    }
   }
 
   return (
     <dialog
       className={styles.reviewDialog}
       ref={dialogRef}
-      aria-labelledby="review-title"
+      aria-labelledby={titleId}
       onClose={reset}
       onCancel={(event) => { if (saving) event.preventDefault(); }}
     >
-      <h2 id="review-title">{draft ? "리뷰 수정" : "리뷰 작성"}</h2>
+      <h2 id={titleId}>{draft ? "리뷰 수정" : "리뷰 작성"}</h2>
       <form className={styles.reviewForm} onInput={() => setMessage("")} onSubmit={handleSubmit}>
         <label>
           식당
@@ -94,7 +115,7 @@ export default function CampusReviewForm({ dialogRef, menu, draft, preview, onSa
         </label>
         <label>
           별점
-          <select name="rating" defaultValue="" required disabled={saving}>
+          <select name="rating" defaultValue={draft?.rating ?? ""} required disabled={saving}>
             <option value="" disabled>별점을 선택해 주세요</option>
             {[1, 2, 3, 4, 5].map((score) => (
               <option key={score} value={score}>{score}점</option>
@@ -103,18 +124,21 @@ export default function CampusReviewForm({ dialogRef, menu, draft, preview, onSa
         </label>
         <label>
           리뷰
-          <textarea name="review" rows={4} maxLength={500} placeholder="소감을 남겨 주세요" required readOnly={saving} />
+          <textarea name="review" rows={4} defaultValue={draft?.text ?? ""} maxLength={500} placeholder="소감을 남겨 주세요" required readOnly={saving} />
         </label>
         <label>
           사진 첨부 (선택)
-          <input name="photo" type="file" accept={photoTypes.join(",")} onChange={selectPhoto} disabled={saving} aria-describedby="review-photo-help" />
+          <input name="photo" type="file" accept={photoTypes.join(",")} onChange={selectPhoto} disabled={saving} aria-describedby={photoHelpId} />
         </label>
-        <p id="review-photo-help" className={styles.reviewNotice}>
+        <p id={photoHelpId} className={styles.reviewNotice}>
           JPG·PNG·WebP 1장, 최대 {photoLimit}MB.{preview ? " 미리보기 리뷰와 사진은 새로고침하면 사라져요." : " 첨부 사진은 리뷰와 함께 공개돼요."}
         </p>
-        {photo && (
+        {!preview && !editing && (
+          <p className={styles.reviewNotice}>작성한 브라우저에서만 수정·삭제할 수 있어요. 쿠키를 지우면 이 권한도 사라져요.</p>
+        )}
+        {(photo || photoId) && (
           <div>
-            <CampusReviewPhoto photo={photo} />
+            <CampusReviewPhoto photo={photo} photoId={photoId} />
             <button type="button" className={styles.secondaryButton} disabled={saving} onClick={(event) => {
               event.currentTarget.form.elements.photo.value = "";
               setPhotoChange(null);
