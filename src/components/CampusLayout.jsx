@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { LuUtensils } from "react-icons/lu";
-import CampusAccount from "./CampusAccount";
+import CampusAccount, { useCampusAccount } from "./CampusAccount";
 import { isSampleReviewPreview } from "../data/useCampusReviews";
 import styles from "../pages/CampusHome.module.css";
 
@@ -17,6 +17,7 @@ export default function CampusLayout() {
   const previewQuery = previewParams.toString();
   const previewSearch = previewQuery ? `?${previewQuery}` : "";
   const [draftReviews, setDraftReviews] = useState({});
+  const { account, onSignedOut } = useCampusAccount();
 
   function saveDraft(menu, review) {
     setDraftReviews((current) => ({ ...current, [menu.id]: { ...review, menu, mine: true, createdAt: current[menu.id]?.createdAt || new Date(Date.now()).toISOString() } }));
@@ -55,10 +56,10 @@ export default function CampusLayout() {
             <NavLink to={`/campus/ranking${previewSearch}`}>랭킹</NavLink>
             <NavLink to={`/campus/reviews${previewSearch}`}>나의 리뷰</NavLink>
           </nav>
-          <CampusAccount />
+          <CampusAccount account={account} onSignedOut={onSignedOut} />
         </div>
       </header>
-      <Outlet context={{ layout, draftReviews, saveDraft, deleteDraft, reviewPreview }} />
+      <Outlet context={{ layout, draftReviews, saveDraft, deleteDraft, reviewPreview, account, onSignedOut }} />
       <footer className={styles.footer}>
         <div className={styles.container}>
           <strong>한동한끼</strong>

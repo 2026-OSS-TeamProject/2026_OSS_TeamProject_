@@ -2,11 +2,29 @@ import { useEffect, useState } from "react";
 import { Link, useLocation, useOutletContext } from "react-router-dom";
 import CampusReviewPhoto from "../components/CampusReviewPhoto";
 import CampusReviewActions from "../components/CampusReviewActions";
+import { ReviewLogin } from "../components/CampusAccount";
 import styles from "./CampusHome.module.css";
 
 export default function CampusMyReviews() {
+  const { account, reviewPreview } = useOutletContext();
+  if (!reviewPreview && !account?.user) {
+    return (
+      <main className={styles.subpage}>
+        <div className={styles.container}>
+          <h1>나의 리뷰</h1>
+          <div className={styles.rankingEmpty}>
+            <ReviewLogin account={account}>로그인하고 내 리뷰 보기</ReviewLogin>
+          </div>
+        </div>
+      </main>
+    );
+  }
+  return <MyReviewList key={account?.user?.id} />;
+}
+
+function MyReviewList() {
   const { search } = useLocation();
-  const { draftReviews, deleteDraft, reviewPreview } = useOutletContext();
+  const { draftReviews, deleteDraft, reviewPreview, onSignedOut } = useOutletContext();
   const [saved, setSaved] = useState(null);
   const [attempt, setAttempt] = useState(0);
   const reviews = reviewPreview ? Object.values(draftReviews).reverse() : saved?.rows ?? [];
@@ -19,6 +37,8 @@ export default function CampusMyReviews() {
     const { signal } = controller;
     async function load() {
       const response = await fetch("/api/reviews?mine=1", { signal });
+      if (signal.aborted) return;
+      if (response.status === 401) return onSignedOut();
       if (!response.ok) throw new Error("reviews");
       const rows = await response.json();
       if (!Array.isArray(rows)) throw new Error("reviews");
@@ -28,7 +48,7 @@ export default function CampusMyReviews() {
       if (!signal.aborted) setSaved({ error: true });
     });
     return () => controller.abort();
-  }, [reviewPreview, attempt]);
+  }, [reviewPreview, attempt, onSignedOut]);
 
   function changeReview(id, next) {
     setSaved(({ rows }) => ({ rows: next ? rows.map(row => row.id === id ? next : row) : rows.filter(row => row.id !== id) }));
@@ -40,7 +60,7 @@ export default function CampusMyReviews() {
       <div className={styles.container}>
         <h1>나의 리뷰</h1>
         <p className={styles.description}>
-          {reviewPreview ? "미리보기 리뷰는 새로고침하면 사라져요." : "이 브라우저에서 작성한 리뷰만 표시돼요. 쿠키를 지우면 수정·삭제할 수 없어요."}
+          {reviewPreview ? "미리보기 리뷰는 새로고침하면 사라져요." : "현재 학교 계정으로 작성한 리뷰를 수정하거나 삭제할 수 있어요."}
         </p>
         {notice && <p className={styles.description} role="status">{notice}</p>}
         {reviews.length > 0 ? (

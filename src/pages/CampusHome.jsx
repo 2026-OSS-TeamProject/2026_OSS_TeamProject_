@@ -12,7 +12,7 @@ const fullDate = new Intl.DateTimeFormat("ko-KR", { month: "long", day: "numeric
 
 export default function CampusHome() {
   const [params, setParams] = useSearchParams();
-  const { layout, draftReviews, reviewPreview: showSampleRatings } = useOutletContext();
+  const { layout, draftReviews, reviewPreview: showSampleRatings, account } = useOutletContext();
   const compact = layout === "compact";
   const [now, setNow] = useState(() => new Date(Date.now()));
   useEffect(() => {
@@ -162,9 +162,10 @@ export default function CampusHome() {
                         const reviews = (sampleReviews ?? reviewsByMenu)?.get(menu.id);
                         const average = reviews?.length ? (reviews.reduce((sum, review) => sum + review.rating, 0) / reviews.length).toFixed(1) : null;
                         const firstReview = !average && Boolean(reviewsByMenu || showSampleRatings);
+                        const canWriteFirst = firstReview && (showSampleRatings || account?.user);
                         return (
                           <li key={menu.id}>
-                            <Link className={styles.menuRow} to={`/campus/menu/${menu.id}${search}`} state={firstReview ? { writeReview: true } : undefined}>
+                            <Link className={styles.menuRow} to={`/campus/menu/${menu.id}${search}`} state={canWriteFirst ? { writeReview: true } : undefined}>
                               <span className={styles.menuCardBody}>
                                 <strong>{menu.name}</strong>
                                 {menu.kcal && <small>{menu.kcal} kcal</small>}
@@ -178,7 +179,7 @@ export default function CampusHome() {
                                       <span aria-hidden="true">{firstReview ? "☆ —" : `★ ${average}`}</span>
                                     </span>
                                     <span>리뷰 {reviews?.length ?? 0}개</span>
-                                    {firstReview && <span className="sr-only">첫 리뷰 남기기</span>}
+                                    {canWriteFirst && <span className="sr-only">첫 리뷰 남기기</span>}
                                   </span>
                                 ) : <span>{reviewStatus === "error" ? "리뷰 조회 불가" : "리뷰 불러오는 중"}</span>}
                                 <LuChevronRight aria-hidden="true" />

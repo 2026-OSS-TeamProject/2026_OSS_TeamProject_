@@ -1,4 +1,5 @@
 import React, { useEffect, useId, useRef, useState } from "react";
+import { useOutletContext } from "react-router-dom";
 import CampusReviewPhoto from "./CampusReviewPhoto";
 import styles from "../pages/CampusHome.module.css";
 
@@ -15,6 +16,7 @@ function encodePhoto(photo) {
 }
 
 export default function CampusReviewForm({ dialogRef, menu, draft, preview, onSave, onClose }) {
+  const { onSignedOut } = useOutletContext();
   const titleId = useId();
   const photoHelpId = useId();
   const [message, setMessage] = useState("");
@@ -81,6 +83,10 @@ export default function CampusReviewForm({ dialogRef, menu, draft, preview, onSa
         body: JSON.stringify(body), signal: controller.signal,
       });
       if (controller.signal.aborted) return;
+      if (response.status === 401) {
+        onSignedOut();
+        return;
+      }
       const result = await response.json();
       if (controller.signal.aborted) return;
       if (!response.ok || !result.saved) throw new Error(result.error || "리뷰를 저장하지 못했어요.");
@@ -134,7 +140,7 @@ export default function CampusReviewForm({ dialogRef, menu, draft, preview, onSa
           JPG·PNG·WebP 1장, 최대 {photoLimit}MB.{preview ? " 미리보기 리뷰와 사진은 새로고침하면 사라져요." : " 첨부 사진은 리뷰와 함께 공개돼요."}
         </p>
         {!preview && !editing && (
-          <p className={styles.reviewNotice}>작성한 브라우저에서만 수정·삭제할 수 있어요. 쿠키를 지우면 이 권한도 사라져요.</p>
+          <p className={styles.reviewNotice}>작성한 학교 계정으로 로그인하면 다른 기기에서도 수정·삭제할 수 있어요.</p>
         )}
         {(photo || photoId) && (
           <div>

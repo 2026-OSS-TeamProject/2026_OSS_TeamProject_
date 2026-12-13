@@ -128,7 +128,8 @@ test.each(["/", "/campus?layout=compact", "/campus?ratings=sample"])("preserves 
     expect(screen.getByText("미트볼")).toBeInTheDocument();
     expect(screen.getByText("콩나물국")).toBeInTheDocument();
     expect(screen.getByText("4,200원 · 450 kcal")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "리뷰 작성" })).toBeInTheDocument();
+    if (hasSampleRatings) expect(screen.getByRole("button", { name: "리뷰 작성" })).toBeInTheDocument();
+    else expect(screen.queryByRole("button", { name: "리뷰 작성" })).toBeNull();
     if (hasSampleRatings || hasReviews) {
       const count = hasSampleRatings ? 5 : 2;
       const reviews = await screen.findByRole("region", { name: `리뷰 ${count}개` });
@@ -249,6 +250,7 @@ test("saves and reloads a first review with its attached photo", async () => {
   HTMLDialogElement.prototype.close = function () { this.removeAttribute("open"); };
   const rows = [];
   global.fetch = jest.fn(async (url, options) => {
+    if (url === "/api/auth") return { ok: true, json: async () => ({ enabled: true, user: { id: "student" } }) };
     if (url === "/api/reviews" && options.method === "POST") {
       const review = JSON.parse(options.body);
       rows.push({ product_id: review.menuId, rating: review.rating, review_text: review.text, photo_id: review.photoBase64 === "cGhvdG8=" ? review.requestId : null });
