@@ -48,7 +48,7 @@ export default function CampusAccount() {
       </>}
       {account?.enabled === true && !account.user && <a href="/api/auth?action=login">학교 계정 로그인</a>}
       {loginFailed && !account?.user && (
-        <span role="alert">{schoolRequired ? "@handong.ac.kr 학교 계정으로 로그인해 주세요." : "로그인에 실패했어요."}</span>
+        <span role="alert">{schoolRequired ? "@handong.ac.kr 또는 @handong.edu 학교 계정으로 로그인해 주세요." : "로그인에 실패했어요."}</span>
       )}
       {logoutFailed && <span role="alert">로그아웃에 실패했어요.</span>}
     </div>

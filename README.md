@@ -36,7 +36,7 @@ HGU 한끼는 한동대학교 학생들을 위한 학식 메뉴 조회 및 리�
 Google Cloud에서 웹 애플리케이션 유형의 OAuth 클라이언트를 만들고, 아래 콜백 주소를 승인된 리디렉션 URI로 등록한다. OAuth 앱이 테스트 상태라면 로그인할 Google 계정을 테스트 사용자에 추가한다.
 [Google 웹 서버 OAuth 설정](https://developers.google.com/identity/protocols/oauth2/web-server)
 
-Google이 확인한 이메일 주소가 `@handong.ac.kr`이고, Google Workspace 소속 도메인이 `handong.ac.kr` 또는 `handong.edu`인 계정만 로그인할 수 있다. 세션에 계정 식별자와 인증한 학교 도메인을 담고, 이름과 이메일 주소는 저장하지 않는다. 화면에는 학교 계정 인증 상태를 표시한다. 이 검사는 학교 계정 소속을 확인하며 학적 상태는 조회하지 않는다.
+Google이 확인한 이메일 주소가 `@handong.ac.kr` 또는 `@handong.edu`이고, Google Workspace 소속 도메인도 두 도메인 중 하나인 계정만 로그인할 수 있다. 세션에 계정 식별자와 인증한 학교 도메인을 담고, 이름과 이메일 주소는 저장하지 않는다. 화면에는 학교 계정 인증 상태를 표시한다. 이 검사는 학교 계정 소속을 확인하며 학적 상태는 조회하지 않는다.
 
 | 요청 | 응답 |
 | --- | --- |

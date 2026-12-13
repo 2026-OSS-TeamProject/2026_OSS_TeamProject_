@@ -3,8 +3,7 @@ const { jwtDecode } = require("jwt-decode");
 
 const LOGIN_TTL = 10 * 60;
 const SESSION_TTL = 7 * 24 * 60 * 60;
-const SCHOOL_EMAIL_DOMAIN = "handong.ac.kr";
-const SCHOOL_WORKSPACE_DOMAINS = [SCHOOL_EMAIL_DOMAIN, "handong.edu"];
+const SCHOOL_DOMAINS = ["handong.ac.kr", "handong.edu"];
 
 function sign(value, secret) {
   const payload = Buffer.from(JSON.stringify(value)).toString("base64url");
@@ -69,7 +68,7 @@ module.exports = async (req, res) => {
 
   if (action === undefined) {
     const session = readCookie(req, sessionName, AUTH_SESSION_SECRET);
-    const user = session?.schoolDomain === SCHOOL_EMAIL_DOMAIN ? session.user : null;
+    const user = SCHOOL_DOMAINS.includes(session?.schoolDomain) ? session.user : null;
     return res.status(200).json({ enabled: true, user });
   }
 
@@ -135,7 +134,7 @@ module.exports = async (req, res) => {
 
     const emailDomain = typeof email === "string" && /^[^@\s]+@[^@\s]+$/.test(email)
       ? email.split("@")[1].toLowerCase() : null;
-    if (email_verified !== true || emailDomain !== SCHOOL_EMAIL_DOMAIN || !SCHOOL_WORKSPACE_DOMAINS.includes(hd)) {
+    if (email_verified !== true || !SCHOOL_DOMAINS.includes(emailDomain) || !SCHOOL_DOMAINS.includes(hd)) {
       return redirect(res, "/campus?auth=school-required");
     }
 
