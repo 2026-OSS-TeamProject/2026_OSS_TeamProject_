@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { LuArrowUpRight, LuPause, LuPlay } from "react-icons/lu";
+import { rankByRating } from "../data/useCampusRanking";
 import styles from "../pages/CampusHome.module.css";
 
 const skyLabels = { 1: "맑음", 3: "구름많음", 4: "흐림" };
@@ -51,7 +52,43 @@ function observationTime({ baseDate, baseTime }) {
   return ` · ${baseDate.slice(4, 6)}/${baseDate.slice(6)} ${baseTime.slice(0, 2)}:${baseTime.slice(2)} 기준`;
 }
 
-export default function CampusWeather({ menus, search, time }) {
+// 비·눈은 기온보다 먼저 적용한다. 같은 날씨에 해당하는 음식끼리는 우선순위가 없다.
+function matchesWeather(name, temperature, precipitation) {
+  const dish = name.replace(/\s/g, "");
+  const soup = /국밥|국(?:$|[(&+/,])|찌개|온반|죽/.test(dish);
+  if (precipitation === "비") return soup || /칼국수|짬뽕|전(?:$|[(&+/,])|수제비|라면|우동/.test(dish);
+  if (precipitation) return soup || /전골|우동|칼국수|짬뽕|(?:곰|갈비|설렁|삼계|어묵|매운|감자)탕/.test(dish);
+  if (temperature <= 10) return soup || /전골|곰탕|우동|라면|짬뽕/.test(dish);
+  if (temperature <= 18) {
+    const warmNoodles = dish.includes("국수") && !/(막|콩|비빔|냉)국수/.test(dish);
+    return soup || warmNoodles || /우동|덮밥|돈까스|돈가스/.test(dish);
+  }
+  if (temperature < 25) return /비빔밥|덮밥|돈까스|돈가스|제육|파스타|샐러드|김밥/.test(dish);
+  return /냉면|냉모밀|막국수|콩국수|비빔면|샐러드|쫄면/.test(dish);
+}
+
+function weatherPick(menus, temperature, precipitation, ranking, reviewsByMenu) {
+  const candidates = [];
+  for (const menu of menus) {
+    const dish = [menu.name, ...(menu.components ?? [])].find(name => matchesWeather(name, temperature, precipitation));
+    if (dish) candidates.push({ ...menu, menuKey: menu.menuKey || menu.id, dish });
+  }
+
+  // 같은 끼니의 상위 5개 중 날씨에 맞는 첫 메뉴를 고른다. 식판 구성품은 식판의 평점을 따른다.
+  for (const row of ranking) {
+    const pick = candidates.find(menu => row.menuKey ? menu.menuKey === row.menuKey : menu.id === row.id);
+    if (pick) return pick;
+  }
+
+  // 아침이거나 순위에 후보가 없으면 누적 리뷰로 비교한다. 모두 미평가일 때만 식단 순서를 쓴다.
+  const rated = candidates.map(menu => {
+    const reviews = reviewsByMenu?.get(menu.id) ?? [];
+    return { ...menu, total: reviews.reduce((sum, review) => sum + review.rating, 0), count: reviews.length };
+  });
+  return rankByRating(rated)[0] ?? candidates[0];
+}
+
+export default function CampusWeather({ menus, search, time, ranking = [], reviewsByMenu }) {
   const [weather, setWeather] = useState(null);
   const [paused, setPaused] = useState(false);
   const [hour, minute] = time.split(":").map(Number);
@@ -85,18 +122,10 @@ export default function CampusWeather({ menus, search, time }) {
   const label = pty === 0 ? skyLabels[sky] : precipitation;
   const look = iconLook(timeSlot, label);
   const tone = temperature <= 10 ? "cool" : temperature >= 25 ? "warm" : "mild";
-  const warm = temperature <= 18 || Boolean(precipitation);
-  const keyword = warm ? /국(?!수)|전골|찌개|온반|우동|라면|죽|짬뽕/ : /냉면|막국수|샐러드|냉모밀/;
+  const recommendationTitle = temperature <= 18 || precipitation ? "따뜻한 메뉴 추천"
+    : temperature >= 25 ? "가볍게 먹기 좋은 메뉴" : "오늘 날씨에 어울리는 메뉴";
+  const pick = weatherPick(menus, temperature, precipitation, ranking, reviewsByMenu);
   const recommendationWeather = precipitation ? `현재 ${precipitation}` : `현재 ${Math.round(temperature)}°`;
-  let pick;
-  let dish;
-  for (const menu of menus) {
-    dish = [menu.name, ...(menu.components ?? [])].find(name => keyword.test(name));
-    if (dish) {
-      pick = menu;
-      break;
-    }
-  }
 
   return (
     <section className={styles.weather} data-temperature={tone} data-sky={label} data-night={night || undefined} data-time={timeSlot} data-icons={look} aria-labelledby="weather-title">
@@ -140,8 +169,8 @@ export default function CampusWeather({ menus, search, time }) {
       {pick && (
         <Link className={styles.weatherPick} to={`/campus/menu/${pick.id}${search}`}>
           <span>
-            <small>{warm ? "따뜻한 메뉴 추천" : "가볍게 먹기 좋은 메뉴"}</small>
-            <strong>{dish}</strong>
+            <small>{recommendationTitle}</small>
+            <strong>{pick.dish}</strong>
             <small>{[pick.cafeteria, pick.meal].filter(Boolean).join(" · ")} | {recommendationWeather}</small>
           </span>
           <LuArrowUpRight aria-hidden="true" />

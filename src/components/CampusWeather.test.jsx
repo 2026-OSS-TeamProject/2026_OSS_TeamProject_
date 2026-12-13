@@ -8,10 +8,10 @@ const menus = [
   { id: "warm", name: "점심 식단", components: ["미역국", "쌀밥"], cafeteria: "든든한동", meal: "점심" },
 ];
 
-function card(time = "12:00", meals = menus) {
+function card(time = "12:00", meals = menus, options = {}) {
   return (
     <MemoryRouter>
-      <CampusWeather menus={meals} search="?date=2026-12-08" time={time} />
+      <CampusWeather menus={meals} search="?date=2026-12-08" time={time} {...options} />
     </MemoryRouter>
   );
 }
@@ -33,20 +33,58 @@ test.each([
   expect(screen.getByRole("region")).toHaveAttribute("data-sky", label);
 });
 
+test.each([
+  [10, 0, "돼지국밥", "돈까스"],
+  [10.1, 0, "잔치국수", "막국수"],
+  [18, 0, "우동", "비빔밥"],
+  [18.1, 0, "비빔밥", "라면"],
+  [24.9, 0, "제육볶음", "냉면"],
+  [25, 0, "냉모밀", "제육볶음"],
+  [27, 1, "해물파전", "냉면"],
+  [27, 2, "만두전골", "탕수육"],
+  [27, 3, "갈비탕", "감자맛탕"],
+])("at %s°C with PTY %s only considers %s, even if %s ranks first", async (temperature, pty, match, excluded) => {
+  global.fetch = jest.fn(async () => ({ ok: true, json: async () => ({ temperature, pty }) }));
+  const meals = [{ id: "excluded", name: excluded }, { id: "match", name: match }];
+  const { rerender } = render(card("12:00", meals, { ranking: meals }));
+  expect(await screen.findByRole("link")).toHaveTextContent(match);
+  rerender(card("12:00", [meals[0]], { ranking: meals }));
+  expect(screen.queryByRole("link")).toBeNull();
+});
+
+test("uses the first weather match in the meal ranking, then the ranking formula on accumulated reviews", async () => {
+  global.fetch = jest.fn(async () => ({ ok: true, json: async () => ({ temperature: 9, pty: 0 }) }));
+  const meals = [...menus, { id: "rice", name: "돼지국밥" }, { id: "noodle", name: "홍 짬뽕", menuKey: "spicy" }];
+  const reviewsByMenu = new Map([
+    ["warm", [5]], ["rice", [5, 5]], ["noodle", [5, 4, 5]],
+  ].map(([id, stars]) => [id, stars.map(rating => ({ rating }))]));
+  const draw = (ranking, reviews = reviewsByMenu) => card("12:00", meals, { ranking, reviewsByMenu: reviews });
+  const { rerender } = render(draw([menus[0], meals[2], meals[3]]));
+  expect(await screen.findByRole("link")).toHaveTextContent("돼지국밥");
+  rerender(draw([{ menuKey: "spicy" }, meals[2]]));
+  expect(screen.getByRole("link")).toHaveAttribute("href", "/campus/menu/noodle?date=2026-12-08");
+  // 국밥과 짬뽕은 보정 점수가 모두 4점이므로 리뷰가 3개인 짬뽕이 앞선다.
+  rerender(draw([menus[0]]));
+  expect(screen.getByRole("link")).toHaveTextContent("홍 짬뽕");
+  rerender(draw([], new Map()));
+  expect(screen.getByRole("link")).toHaveTextContent("미역국");
+});
+
 test("updates day and night from the campus clock and refreshes the weather at :45", async () => {
   const observation = { temperature: 19, pty: 0, sky: 1, baseDate: "20261208", baseTime: "0500" };
   global.fetch = jest.fn(async () => ({ ok: true, json: async () => observation }));
-  const { rerender } = render(card("05:59"));
+  const mildMenus = [...menus, { id: "mild", name: "제육덮밥", cafeteria: "맘스키친" }];
+  const { rerender } = render(card("05:59", mildMenus));
   const section = await screen.findByRole("region", { name: "지금 한동" });
   expect(global.fetch).toHaveBeenCalledWith("/api/weather", expect.anything());
   expect(section).toHaveAttribute("data-night", "true");
   expect(section).toHaveTextContent("기상청 · 12/08 05:00 기준");
   expect(section).toHaveTextContent("맑음");
-  const coldRecommendation = screen.getByRole("link");
-  expect(coldRecommendation).toHaveAttribute("href", "/campus/menu/cold?date=2026-12-08");
-  expect(coldRecommendation).toHaveTextContent("냉면");
-  expect(coldRecommendation).toHaveTextContent("맘스키친 | 현재 19°");
-  rerender(card("06:00"));
+  const mildRecommendation = screen.getByRole("link");
+  expect(mildRecommendation).toHaveAttribute("href", "/campus/menu/mild?date=2026-12-08");
+  expect(mildRecommendation).toHaveTextContent("제육덮밥");
+  expect(mildRecommendation).toHaveTextContent("맘스키친 | 현재 19°");
+  rerender(card("06:00", mildMenus));
   expect(section).not.toHaveAttribute("data-night");
   rerender(card("06:44", []));
   expect(screen.queryByRole("link")).toBeNull();

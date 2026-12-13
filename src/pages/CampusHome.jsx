@@ -3,7 +3,9 @@ import { Link, useOutletContext, useSearchParams } from "react-router-dom";
 import { LuArrowRight, LuChevronLeft, LuChevronRight, LuMapPin, LuSearch } from "react-icons/lu";
 import CampusWeather from "../components/CampusWeather";
 import { campusMealClock, diningGuide, diningHours, diningStatus, meals } from "../data/campusDining";
+import { rankingWindows } from "../data/campusMenus";
 import { campusToday, dateKey, shiftDate, useCampusMenus, validDate } from "../data/useCampusMenus";
+import useCampusRanking, { rankingRefreshInterval } from "../data/useCampusRanking";
 import useCampusReviews, { sampleReviewsFor } from "../data/useCampusReviews";
 import styles from "./CampusHome.module.css";
 
@@ -48,6 +50,13 @@ export default function CampusHome() {
   const mealMenus = (result?.items || []).filter((menu) =>
     menu.meal === meal || (!menu.meal && meal !== "아침")
   );
+  const ranking = useCampusRanking({
+    date: selectedDate === today && mealMenus.length ? today : null,
+    meal, items: result?.items, draftReviews, reviewPreview: showSampleRatings,
+    refresh: Math.floor(now.getTime() / rankingRefreshInterval),
+  });
+  const recommendationReady = selectedDate === today && (!rankingWindows[meal] || ranking)
+    && (showSampleRatings || reviewStatus !== "loading");
   const cafeterias = [...new Set(mealMenus.map((menu) => menu.cafeteria))];
   const serviceByCafeteria = new Map(cafeterias.map((name) => {
     const hours = diningHours(name, meal);
@@ -197,7 +206,8 @@ export default function CampusHome() {
         </section>
 
         <aside className={styles.aside} aria-label="날씨와 식당 안내">
-          <CampusWeather menus={selectedDate === today ? mealMenus : []} search={search} time={time} />
+          <CampusWeather menus={recommendationReady ? mealMenus : []} search={search} time={time}
+            ranking={ranking?.rows} reviewsByMenu={sampleReviews ?? reviewsByMenu} />
           <Link className={styles.guideLink} to="/campus/dining">
             <LuMapPin aria-hidden="true" />
             <span><strong>식당 안내</strong><small>위치와 운영시간</small></span>
