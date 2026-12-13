@@ -166,7 +166,7 @@ test.each(["/", "/campus?layout=compact", "/campus?ratings=sample"])("preserves 
       const create = within(await screen.findByRole("dialog", { name: "리뷰 작성" }));
       expect(showModal).toHaveBeenCalledTimes(1);
 
-      fireEvent.change(create.getByLabelText("별점"), { target: { value: "4" } });
+      fireEvent.click(create.getByRole("radio", { name: "4점" }));
       fireEvent.change(create.getByLabelText("리뷰"), { target: { value: "면이 쫄깃했어요." } });
       const attachment = create.getByLabelText("사진 첨부 (선택)");
       fireEvent.change(attachment, { target: { files: [new File(["text"], "note.txt", { type: "text/plain" })] } });
@@ -184,7 +184,7 @@ test.each(["/", "/campus?layout=compact", "/campus?ratings=sample"])("preserves 
 
       fireEvent.click(screen.getByRole("link", { name: "라면 리뷰 수정" }));
       const edit = within(await screen.findByRole("dialog", { name: "리뷰 수정" }));
-      expect(edit.getByLabelText("별점")).toHaveValue("4");
+      expect(edit.getByRole("radio", { name: "4점" })).toBeChecked();
       expect(edit.getByLabelText("리뷰")).toHaveValue("면이 쫄깃했어요.");
       expect(edit.getByRole("img", { name: "리뷰 첨부 사진" })).toHaveAttribute("src", "blob:ramen.png");
       const replacement = new File(["photo"], "ramen-new.webp", { type: "image/webp" });
@@ -192,7 +192,7 @@ test.each(["/", "/campus?layout=compact", "/campus?ratings=sample"])("preserves 
       expect(edit.getByRole("img", { name: "리뷰 첨부 사진" })).toHaveAttribute("src", "blob:ramen-new.webp");
       fireEvent.click(edit.getByRole("button", { name: "사진 제거" }));
       expect(edit.queryByRole("img", { name: "리뷰 첨부 사진" })).not.toBeInTheDocument();
-      fireEvent.change(edit.getByLabelText("별점"), { target: { value: "5" } });
+      fireEvent.click(edit.getByRole("radio", { name: "5점" }));
       fireEvent.change(edit.getByLabelText("리뷰"), { target: { value: "국물도 맛있었어요." } });
       fireEvent.click(edit.getByRole("button", { name: "변경 저장" }));
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
@@ -266,7 +266,7 @@ test("saves and reloads a first review with its attached photo", async () => {
     const initial = page();
     fireEvent.click(await screen.findByRole("button", { name: "첫 리뷰 남기기" }));
     const form = within(screen.getByRole("dialog"));
-    fireEvent.change(form.getByLabelText("별점"), { target: { value: "4" } });
+    fireEvent.click(form.getByRole("radio", { name: "4점" }));
     fireEvent.change(form.getByLabelText("리뷰"), { target: { value: "저장된 첫 리뷰" } });
     const photo = new File(["photo"], "meal.png", { type: "image/png" });
     fireEvent.change(form.getByLabelText("사진 첨부 (선택)"), { target: { files: [photo] } });
