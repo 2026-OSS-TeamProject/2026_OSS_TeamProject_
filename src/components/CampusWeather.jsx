@@ -48,8 +48,19 @@ function iconName(sky, pty, night) {
 
 function observationTime({ baseDate, baseTime }) {
   if (typeof baseDate !== "string" || typeof baseTime !== "string") return "";
-  if (!/^\d{8}$/.test(baseDate) || !/^\d{4}$/.test(baseTime)) return "";
+  if (!/^\d{8}$/.test(baseDate) || !/^(?:[01]\d|2[0-3])[0-5]\d$/.test(baseTime)) return "";
   return ` · ${baseDate.slice(4, 6)}/${baseDate.slice(6)} ${baseTime.slice(0, 2)}:${baseTime.slice(2)} 기준`;
+}
+
+// 매시 45분에 갱신한다. 이전 자료만 있거나 실패한 경우에는 5분 안에 다시 조회한다.
+function requestMinute(now, last) {
+  if (!last) return now;
+  const day = 24 * 60;
+  const elapsed = (now - last.minute + day) % day;
+  const until45 = 45 - last.minute % 60;
+  const regular = until45 > 0 ? until45 : until45 + 60;
+  const interval = !last.weather || last.weather.stale ? Math.min(5, regular) : regular;
+  return elapsed >= interval ? now : last.minute;
 }
 
 // 비·눈은 기온보다 먼저 적용한다. 같은 날씨에 해당하는 음식끼리는 우선순위가 없다.
@@ -89,17 +100,15 @@ function weatherPick(menus, temperature, precipitation, ranking, reviewsByMenu) 
 }
 
 export default function CampusWeather({ menus, search, time, ranking = [], reviewsByMenu }) {
-  const [weather, setWeather] = useState(null);
+  const [last, setLast] = useState(null);
   const [paused, setPaused] = useState(false);
   const [hour, minute] = time.split(":").map(Number);
-  const night = hour < 6 || hour >= 18;
-  const timeSlot = timeOfDay(hour);
-  // 홈의 한국 시각을 사용해 실황과 예보가 모두 갱신되는 매시 45분에 다시 조회한다.
-  const updateHour = minute < 45 ? (hour + 23) % 24 : hour;
+  const checkedAt = requestMinute(hour * 60 + minute, last);
 
   useEffect(() => {
     const controller = new AbortController();
-
+    // 응답이 늦어져도 다음 시계 갱신 때 같은 요청을 취소하고 다시 보내지 않는다.
+    setLast(previous => ({ minute: checkedAt, weather: previous?.weather }));
     fetch("/api/weather", { signal: controller.signal })
       .then((response) => {
         if (!response.ok) throw new Error("날씨 조회 실패");
@@ -107,38 +116,44 @@ export default function CampusWeather({ menus, search, time, ranking = [], revie
       })
       .then(current => {
         if (controller.signal.aborted) return;
-        setWeather(Number.isFinite(current?.temperature) ? current : null);
+        setLast({ minute: checkedAt, weather: Number.isFinite(current?.temperature) ? current : null });
       })
       .catch(() => {
-        if (!controller.signal.aborted) setWeather(null);
+        if (!controller.signal.aborted) setLast({ minute: checkedAt, weather: null });
       });
     return () => controller.abort();
-  }, [updateHour]);
+  }, [checkedAt]);
 
+  const weather = last?.weather;
   if (!weather) return null;
-  const { temperature, pty, sky, high, low } = weather;
-  const hourly = Array.isArray(weather.hourly) ? weather.hourly : [];
+  const { temperature, pty, sky, high, low, stale } = weather;
+  const observed = observationTime(weather);
+  if (stale && !observed) return null;
+  const displayHour = stale ? Number(weather.baseTime.slice(0, 2)) : hour;
+  const night = displayHour < 6 || displayHour >= 18;
+  const timeSlot = timeOfDay(displayHour);
+  const hourly = !stale && Array.isArray(weather.hourly) ? weather.hourly : [];
   const precipitation = precipitationLabels[pty];
   const label = pty === 0 ? skyLabels[sky] : precipitation;
   const look = iconLook(timeSlot, label);
   const tone = temperature <= 10 ? "cool" : temperature >= 25 ? "warm" : "mild";
   const recommendationTitle = temperature <= 18 || precipitation ? "따뜻한 메뉴 추천"
     : temperature >= 25 ? "가볍게 먹기 좋은 메뉴" : "오늘 날씨에 어울리는 메뉴";
-  const pick = weatherPick(menus, temperature, precipitation, ranking, reviewsByMenu);
+  const pick = !stale && weatherPick(menus, temperature, precipitation, ranking, reviewsByMenu);
   const recommendationWeather = precipitation ? `현재 ${precipitation}` : `현재 ${Math.round(temperature)}°`;
 
   return (
     <section className={styles.weather} data-temperature={tone} data-sky={label} data-night={night || undefined} data-time={timeSlot} data-icons={look} aria-labelledby="weather-title">
       <div className={styles.weatherTop}>
         <div className={styles.weatherReading}>
-          <h2 id="weather-title">지금 한동</h2>
+          <h2 id="weather-title">{stale ? "한동 이전 날씨" : "지금 한동"}</h2>
           {label && <span>{label}</span>}
         </div>
-        {label && <WeatherIcon className={styles.weatherIcon} name={iconName(sky, pty, night)} look={look} paused={paused} />}
+        {label && <WeatherIcon className={styles.weatherIcon} name={iconName(sky, pty, night)} look={look} paused={stale || paused} />}
       </div>
       <p className={styles.weatherNow}>
         <strong>{Math.round(temperature)}°</strong>
-        {Number.isFinite(high) && Number.isFinite(low) && <span>최고 {Math.round(high)}° · 최저 {Math.round(low)}°</span>}
+        {!stale && Number.isFinite(high) && Number.isFinite(low) && <span>최고 {Math.round(high)}° · 최저 {Math.round(low)}°</span>}
       </p>
       <div className={styles.weatherForecast}>
         {hourly.length > 0 && (
@@ -158,14 +173,14 @@ export default function CampusWeather({ menus, search, time, ranking = [], revie
           </ol>
         )}
         {/* 날씨 그림이 계속 움직이므로 멈출 수 있는 버튼을 둔다(움직임 줄이기 설정에서는 숨김). */}
-        {label && (
+        {!stale && label && (
           <button type="button" className={styles.weatherPause} onClick={() => setPaused(value => !value)}
             aria-label={paused ? "날씨 애니메이션 다시 재생" : "날씨 애니메이션 멈추기"}>
             {paused ? <LuPlay aria-hidden="true" /> : <LuPause aria-hidden="true" />}
           </button>
         )}
       </div>
-      <p className={styles.weatherSource}>기상청{observationTime(weather)}</p>
+      <p className={styles.weatherSource} aria-live="polite">{stale ? "기상청 이전 관측값" : "기상청"}{observed}</p>
       {pick && (
         <Link className={styles.weatherPick} to={`/campus/menu/${pick.id}${search}`}>
           <span>

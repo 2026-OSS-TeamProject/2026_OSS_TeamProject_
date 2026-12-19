@@ -46,4 +46,15 @@ CREATE TABLE IF NOT EXISTS campus.lounge_nutrition (
   nutrients jsonb NOT NULL,
   fetched_at timestamptz NOT NULL
 );
+
+-- 격자당 최신 관측 한 건을 공유한다. 첫 조회가 실패해도 다음 시도 시각은 남긴다.
+CREATE TABLE IF NOT EXISTS campus.weather_cache (
+  nx integer NOT NULL,
+  ny integer NOT NULL,
+  observed_at timestamptz,
+  payload jsonb,
+  retry_after timestamptz,
+  PRIMARY KEY (nx, ny),
+  CHECK ((observed_at IS NULL) = (payload IS NULL))
+);
 COMMIT;
