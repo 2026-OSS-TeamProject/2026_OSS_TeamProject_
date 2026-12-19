@@ -102,6 +102,79 @@ test("updates day and night from the campus clock and refreshes the weather at :
   expect(section).toHaveAttribute("data-night", "true");
 });
 
+test("labels the saved observation, hides outdated advice and retries every five minutes across midnight", async () => {
+  const saved = {
+    stale: true, baseDate: "20261231", baseTime: "2200", temperature: 7, pty: 0, sky: 1,
+    high: 12, low: 2, hourly: [{ time: "0100", temperature: 4, sky: 1, pty: 0 }],
+  };
+  const fresh = { ...saved, stale: false, baseDate: "20270101", baseTime: "0000", temperature: 5 };
+  global.fetch = jest.fn()
+    .mockResolvedValueOnce({ ok: true, json: async () => saved })
+    .mockResolvedValueOnce({ ok: true, json: async () => ({ ...saved, baseTime: "2300" }) })
+    .mockResolvedValueOnce({ ok: true, json: async () => fresh })
+    .mockResolvedValueOnce({ ok: true, json: async () => ({ ...fresh, sky: 4 }) });
+  const { rerender } = render(card("23:58"));
+  const section = await screen.findByRole("region", { name: "한동 이전 날씨" });
+  expect(section).toHaveTextContent("기상청 이전 관측값 · 12/31 22:00 기준");
+  expect(section).toHaveTextContent("7°");
+  expect(section).not.toHaveTextContent(/현재|지금|최고|최저/);
+  expect(screen.queryByRole("link")).toBeNull();
+  expect(screen.queryByRole("list")).toBeNull();
+  rerender(card("00:02"));
+  expect(global.fetch).toHaveBeenCalledTimes(1);
+  rerender(card("00:03"));
+  expect(await screen.findByText(/12\/31 23:00 기준/)).toBeVisible();
+  rerender(card("00:07"));
+  expect(global.fetch).toHaveBeenCalledTimes(2);
+
+  rerender(card("00:08"));
+  expect(await screen.findByRole("region", { name: "지금 한동" })).toHaveTextContent("기상청 · 01/01 00:00 기준");
+  expect(section).toHaveTextContent("최고 12° · 최저 2°");
+  expect(screen.getByRole("list", { name: "시간대별 날씨" })).toBeVisible();
+  expect(screen.getByRole("link")).toHaveTextContent("현재 5°");
+  rerender(card("00:44"));
+  expect(global.fetch).toHaveBeenCalledTimes(3);
+  rerender(card("00:45"));
+  expect(await screen.findByText("흐림")).toBeVisible();
+  expect(global.fetch).toHaveBeenCalledTimes(4);
+});
+
+test("uses the observation's time of day for stale weather and removes it when the server has no fallback", async () => {
+  const observation = { baseDate: "20261208", baseTime: "1700", temperature: 5, pty: 0, sky: 1 };
+  global.fetch = jest.fn()
+    .mockResolvedValueOnce({ ok: true, json: async () => observation })
+    .mockResolvedValueOnce({ ok: true, json: async () => ({ ...observation, stale: true }) })
+    .mockResolvedValueOnce({ ok: false, status: 502 });
+  const { rerender } = render(card("18:44"));
+  expect(await screen.findByRole("link")).toHaveTextContent("현재 5°");
+  rerender(card("18:45"));
+  const previous = await screen.findByRole("region", { name: "한동 이전 날씨" });
+  expect(previous).not.toHaveAttribute("data-night");
+  expect(previous.querySelector("picture img")).toHaveAttribute("src", "/meteocons/flat/static/clear-day.svg");
+  expect(screen.queryByRole("link")).toBeNull();
+  rerender(card("18:49"));
+  expect(global.fetch).toHaveBeenCalledTimes(2);
+  rerender(card("18:50"));
+  await waitFor(() => expect(screen.queryByRole("region")).toBeNull());
+  expect(global.fetch).toHaveBeenCalledTimes(3);
+});
+
+test("retries after an outage without skipping the next :45 update", async () => {
+  global.fetch = jest.fn()
+    .mockResolvedValueOnce({ ok: false, status: 502 })
+    .mockResolvedValueOnce({ ok: false, status: 502 })
+    .mockResolvedValueOnce({ ok: true, json: async () => ({ temperature: 4 }) });
+  const { rerender } = render(card("13:43"));
+  await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(1));
+  rerender(card("13:45"));
+  await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(2));
+  rerender(card("13:49"));
+  expect(global.fetch).toHaveBeenCalledTimes(2);
+  rerender(card("13:50"));
+  expect(await screen.findByText("4°")).toBeVisible();
+  expect(global.fetch).toHaveBeenCalledTimes(3);
+});
+
 test("keeps a real zero reading when SKY is missing and avoids a false zero on invalid data", async () => {
   global.fetch = jest.fn()
     .mockResolvedValueOnce({ ok: true, json: async () => ({ temperature: 0, pty: 0, sky: null }) })
